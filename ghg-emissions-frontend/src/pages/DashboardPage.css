@@ -1,0 +1,151 @@
+/* Dashboard Page Styles - Optimized for Accessibility and Responsiveness */
+
+/* Statistic value styling */
+.ant-statistic-content {
+  font-size: 28px !important;
+  font-weight: 600 !important;
+}
+
+.ant-statistic-content-value {
+  color: inherit !important;
+}
+
+/* Highlight top source row */
+.top-source-row-highlight {
+  background-color: var(--top-row-bg, #fff1f0) !important;
+}
+
+.top-source-row-highlight:hover {
+  background-color: #ffe7e6 !important;
+}
+
+/* Responsive adjustments for mobile */
+@media (max-width: 768px) {
+  /* Reduce padding on mobile */
+  .ant-card-body {
+    padding: 16px !important;
+  }
+
+  /* Stack filter buttons vertically on small screens */
+  .ant-space-horizontal {
+    flex-wrap: wrap;
+  }
+
+  /* Make statistics more compact on mobile */
+  .ant-statistic-title {
+    font-size: 13px !important;
+  }
+
+  .ant-statistic-content {
+    font-size: 20px !important;
+  }
+
+  /* Adjust chart heights for mobile */
+  .recharts-wrapper {
+    min-height: 250px !important;
+  }
+}
+
+/* Tablet adjustments */
+@media (min-width: 769px) and (max-width: 1024px) {
+  .ant-statistic-content {
+    font-size: 22px !important;
+  }
+}
+
+/* High contrast mode support for accessibility */
+@media (prefers-contrast: high) {
+  .ant-card {
+    border: 2px solid #000 !important;
+  }
+
+  .ant-statistic-content {
+    font-weight: 700 !important;
+  }
+}
+
+/* Reduced motion support for accessibility */
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Focus visible for keyboard navigation */
+.ant-btn:focus-visible,
+.ant-select-selector:focus-visible,
+.ant-picker:focus-visible {
+  outline: 3px solid #1890ff !important;
+  outline-offset: 2px !important;
+}
+
+/* Improve table accessibility */
+.ant-table-thead > tr > th {
+  font-weight: 600 !important;
+  background-color: #fafafa !important;
+}
+
+/* Better hover states */
+.ant-card-hoverable:hover {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15) !important;
+  transform: translateY(-2px);
+  transition: all 0.3s ease;
+}
+
+/* Loading skeleton improvements */
+.ant-skeleton-element {
+  width: 100% !important;
+}
+
+/* Print styles */
+@media print {
+  .ant-btn,
+  .ant-picker,
+  .ant-select {
+    display: none !important;
+  }
+
+  .ant-card {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  body {
+    background: white !important;
+  }
+}
+
+/* Dark mode support (if needed in future) */
+@media (prefers-color-scheme: dark) {
+  /* Add dark mode styles here if needed */
+}
+
+/* Ensure proper spacing for screen readers */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}
+
+/* Improve tooltip readability */
+.recharts-tooltip-wrapper {
+  z-index: 1000 !important;
+}
+
+/* Better empty state styling */
+.ant-empty {
+  padding: 32px 16px !important;
+}
+
+.ant-empty-description {
+  color: #8c8c8c !important;
+  font-size: 14px !important;
+}
