@@ -70,10 +70,12 @@ ghg-emissions-frontend/.env.*.local
 **/.env
 **/.env.local
 **/.env.*.local
+GHGEmissions.API/web.config
 
 # Keep template files
 !**/appsettings.template.json
 !**/.env.example
+!GHGEmissions.API/web.config.template
 
 # IDE
 .idea/

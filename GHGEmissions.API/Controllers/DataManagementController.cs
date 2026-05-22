@@ -273,7 +273,9 @@ public class DataManagementController : ControllerBase
 
             // Get connection string (masked)
             var connectionString = _context.Database.GetConnectionString();
-            var maskedConnectionString = connectionString?.Replace("Password=Vpic1@2024", "Password=***");
+            var maskedConnectionString = string.IsNullOrEmpty(connectionString) 
+                ? connectionString 
+                : System.Text.RegularExpressions.Regex.Replace(connectionString, @"Password=[^;]+", "Password=***", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
             // Test simple query
             var userCount = await _context.Users.CountAsync();
