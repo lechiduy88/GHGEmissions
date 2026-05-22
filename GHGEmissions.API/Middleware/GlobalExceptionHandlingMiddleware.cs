@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
+using GHGEmissions.Core.DTOs;
 
 namespace GHGEmissions.API.Middleware;
 
@@ -37,90 +38,45 @@ public class GlobalExceptionHandlingMiddleware
     {
         context.Response.ContentType = "application/json";
 
-        var problemDetails = exception switch
+        var statusCode = exception switch
         {
-            ArgumentNullException argNullEx => CreateProblemDetails(
-                context,
-                HttpStatusCode.BadRequest,
-                "Bad Request",
-                argNullEx.Message,
-                "ARGUMENT_NULL"
-            ),
-            ArgumentException argEx => CreateProblemDetails(
-                context,
-                HttpStatusCode.BadRequest,
-                "Bad Request",
-                argEx.Message,
-                "INVALID_ARGUMENT"
-            ),
-            InvalidOperationException invalidOpEx => CreateProblemDetails(
-                context,
-                HttpStatusCode.BadRequest,
-                "Invalid Operation",
-                invalidOpEx.Message,
-                "INVALID_OPERATION"
-            ),
-            KeyNotFoundException keyNotFoundEx => CreateProblemDetails(
-                context,
-                HttpStatusCode.NotFound,
-                "Not Found",
-                keyNotFoundEx.Message,
-                "RESOURCE_NOT_FOUND"
-            ),
-            UnauthorizedAccessException unauthorizedEx => CreateProblemDetails(
-                context,
-                HttpStatusCode.Forbidden,
-                "Forbidden",
-                unauthorizedEx.Message,
-                "FORBIDDEN"
-            ),
-            FileNotFoundException fileNotFoundEx => CreateProblemDetails(
-                context,
-                HttpStatusCode.NotFound,
-                "File Not Found",
-                fileNotFoundEx.Message,
-                "FILE_NOT_FOUND"
-            ),
-            _ => CreateProblemDetails(
-                context,
-                HttpStatusCode.InternalServerError,
-                "Internal Server Error",
-                "An unexpected error occurred. Please try again later.",
-                "INTERNAL_ERROR"
-            )
+            ArgumentNullException => HttpStatusCode.BadRequest,
+            ArgumentException => HttpStatusCode.BadRequest,
+            InvalidOperationException => HttpStatusCode.BadRequest,
+            KeyNotFoundException => HttpStatusCode.NotFound,
+            UnauthorizedAccessException => HttpStatusCode.Forbidden,
+            FileNotFoundException => HttpStatusCode.NotFound,
+            _ => HttpStatusCode.InternalServerError
         };
 
-        context.Response.StatusCode = problemDetails.Status ?? (int)HttpStatusCode.InternalServerError;
+        context.Response.StatusCode = (int)statusCode;
+
+        var message = exception switch
+        {
+            ArgumentNullException => "Yêu cầu không hợp lệ (Argument Null)",
+            ArgumentException => "Yêu cầu không hợp lệ (Argument Exception)",
+            InvalidOperationException => "Thao tác không hợp lệ",
+            KeyNotFoundException => "Không tìm thấy tài nguyên yêu cầu",
+            UnauthorizedAccessException => "Không có quyền truy cập",
+            FileNotFoundException => "Không tìm thấy tệp yêu cầu",
+            _ => "Đã xảy ra lỗi hệ thống nghiêm trọng"
+        };
+
+        var errors = new List<string> { exception.Message };
+        if (exception.InnerException != null)
+        {
+            errors.Add(exception.InnerException.Message);
+        }
+
+        var apiResponse = ApiResponseDto<object>.ErrorResponse(message, errors);
 
         var options = new JsonSerializerOptions
         {
             PropertyNamingPolicy = JsonNamingPolicy.CamelCase
         };
 
-        var json = JsonSerializer.Serialize(problemDetails, options);
+        var json = JsonSerializer.Serialize(apiResponse, options);
         await context.Response.WriteAsync(json);
-    }
-
-    private static ProblemDetails CreateProblemDetails(
-        HttpContext context,
-        HttpStatusCode statusCode,
-        string title,
-        string detail,
-        string errorCode)
-    {
-        return new ProblemDetails
-        {
-            Status = (int)statusCode,
-            Title = title,
-            Detail = detail,
-            Instance = context.Request.Path,
-            Type = $"https://httpstatuses.com/{(int)statusCode}",
-            Extensions =
-            {
-                ["errorCode"] = errorCode,
-                ["timestamp"] = DateTime.UtcNow
-            }
-        };
     }
 }
 

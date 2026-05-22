@@ -1,0 +1,123 @@
+/* Enhanced menu item styling for blue sidebar */
+.main-layout-menu {
+  background: transparent !important;
+  border-right: none !important;
+}
+
+.main-layout-menu .ant-menu-item {
+  color: rgba(255, 255, 255, 0.85) !important;
+}
+
+.main-layout-menu .ant-menu-item .anticon {
+  color: rgba(255, 255, 255, 0.85) !important;
+  font-size: 18px !important;
+}
+
+.main-layout-menu .ant-menu-item a {
+  color: rgba(255, 255, 255, 0.85) !important;
+}
+
+.main-layout-menu .ant-menu-item-selected {
+  background-color: rgba(255, 255, 255, 0.2) !important;
+  border-right: 3px solid #fff !important;
+  font-weight: 600;
+}
+
+.main-layout-menu .ant-menu-item-selected a {
+  color: #fff !important;
+  font-weight: 600;
+}
+
+.main-layout-menu .ant-menu-item-selected .anticon {
+  color: #fff !important;
+}
+
+/* Submenu title styling */
+.main-layout-menu .ant-menu-submenu-title {
+  color: rgba(255, 255, 255, 0.85) !important;
+}
+
+.main-layout-menu .ant-menu-submenu-title .anticon {
+  color: rgba(255, 255, 255, 0.85) !important;
+  font-size: 18px !important;
+}
+
+/* Submenu item selected */
+.main-layout-menu .ant-menu-submenu-selected > .ant-menu-submenu-title {
+  color: #fff !important;
+  font-weight: 600;
+}
+
+.main-layout-menu .ant-menu-submenu-selected > .ant-menu-submenu-title .anticon {
+  color: #fff !important;
+}
+
+/* Hover effects */
+.main-layout-menu .ant-menu-item:hover {
+  background-color: rgba(255, 255, 255, 0.15) !important;
+}
+
+.main-layout-menu .ant-menu-item:hover:not(.ant-menu-item-selected) a {
+  color: #fff !important;
+}
+
+.main-layout-menu .ant-menu-item:hover:not(.ant-menu-item-selected) .anticon {
+  color: #fff !important;
+}
+
+.main-layout-menu .ant-menu-submenu-title:hover {
+  background-color: rgba(255, 255, 255, 0.15) !important;
+  color: #fff !important;
+}
+
+.main-layout-menu .ant-menu-submenu-title:hover .anticon {
+  color: #fff !important;
+}
+
+/* Active submenu styling */
+.main-layout-menu .ant-menu-submenu-open > .ant-menu-submenu-title {
+  color: #fff !important;
+  font-weight: 500;
+}
+
+/* Submenu background */
+.main-layout-menu .ant-menu-sub {
+  background-color: rgba(0, 0, 0, 0.15) !important;
+}
+
+.main-layout-menu .ant-menu-sub .ant-menu-item {
+  color: rgba(255, 255, 255, 0.85) !important;
+}
+
+.main-layout-menu .ant-menu-sub .ant-menu-item a {
+  color: rgba(255, 255, 255, 0.85) !important;
+}
+
+/* Submenu item selected in submenu */
+.main-layout-menu .ant-menu-sub .ant-menu-item-selected {
+  background-color: rgba(255, 255, 255, 0.25) !important;
+  border-right: 3px solid #fff !important;
+  position: relative;
+}
+
+.main-layout-menu .ant-menu-sub .ant-menu-item-selected a {
+  color: #fff !important;
+}
+
+.main-layout-menu .ant-menu-sub .ant-menu-item-selected::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background-color: #fff;
+}
+
+.main-layout-menu .ant-menu-sub .ant-menu-item:hover {
+  background-color: rgba(255, 255, 255, 0.2) !important;
+}
+
+.main-layout-menu .ant-menu-sub .ant-menu-item:hover a {
+  color: #fff !important;
+}

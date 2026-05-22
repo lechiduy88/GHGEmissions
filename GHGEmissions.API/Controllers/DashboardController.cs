@@ -4,28 +4,27 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using GHGEmissions.Core.DTOs;
 using GHGEmissions.Core.Interfaces;
+using GHGEmissions.API.Helpers;
+using Microsoft.Extensions.Primitives;
 
 namespace GHGEmissions.API.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize]
+[AllowAnonymous]
 public class DashboardController : ControllerBase
 {
-    private readonly IEmissionRepository _emissionRepository;
-    private readonly IRepository<Core.Entities.Scope> _scopeRepository;
+    private readonly IActivityRepository _activityRepository;
     private readonly ILogger<DashboardController> _logger;
     private readonly IMemoryCache _cache;
     private readonly TimeSpan _cacheDuration = TimeSpan.FromMinutes(5);
 
     public DashboardController(
-        IEmissionRepository emissionRepository,
-        IRepository<Core.Entities.Scope> scopeRepository,
+        IActivityRepository activityRepository,
         ILogger<DashboardController> logger,
         IMemoryCache cache)
     {
-        _emissionRepository = emissionRepository;
-        _scopeRepository = scopeRepository;
+        _activityRepository = activityRepository;
         _logger = logger;
         _cache = cache;
     }
@@ -33,20 +32,24 @@ public class DashboardController : ControllerBase
     /// <summary>
     /// Get dashboard summary with total CO2eq by scope
     /// </summary>
-    /// <param name="periodFrom">Start period (optional)</param>
-    /// <param name="periodTo">End period (optional)</param>
-    /// <param name="location">Location filter: VPIC1, VPIC1-X, or empty for all (optional)</param>
+    /// <param name="yearFrom">Start year (optional)</param>
+    /// <param name="monthFrom">Start month (optional)</param>
+    /// <param name="yearTo">End year (optional)</param>
+    /// <param name="monthTo">End month (optional)</param>
+    /// <param name="locationId">Location ID filter (optional)</param>
     /// <returns>Dashboard summary data</returns>
     [HttpGet("summary")]
     public async Task<ActionResult<ApiResponseDto<DashboardSummaryDto>>> GetSummary(
-        [FromQuery] DateTime? periodFrom,
-        [FromQuery] DateTime? periodTo,
-        [FromQuery] string? location)
+        [FromQuery] int? yearFrom,
+        [FromQuery] int? monthFrom,
+        [FromQuery] int? yearTo,
+        [FromQuery] int? monthTo,
+        [FromQuery] int? locationId)
     {
         try
         {
             // Generate cache key based on parameters
-            var cacheKey = $"dashboard_summary_{periodFrom?.ToString("yyyyMMdd") ?? "all"}_{periodTo?.ToString("yyyyMMdd") ?? "all"}_{location ?? "all"}";
+            var cacheKey = $"dashboard_summary_{yearFrom}_{monthFrom}_{yearTo}_{monthTo}_{locationId?.ToString() ?? "all"}";
 
             // Try to get from cache
             if (_cache.TryGetValue(cacheKey, out DashboardSummaryDto? cachedSummary) && cachedSummary != null)
@@ -58,41 +61,56 @@ public class DashboardController : ControllerBase
                 ));
             }
 
-            var query = _emissionRepository.GetQueryable()
-                .Include(e => e.Activity)
+            var query = _activityRepository.GetQueryable()
+                .Include(a => a.EmissionCategory)
+                    
+                .Include(a => a.Location)
+                .Where(a => a.CO2eq.HasValue)
+                .Where(a => !a.EmissionCategory.CategoryName.Contains("[GHG-1-02A]")) // Exclude GHG-1-02A
                 .AsQueryable();
 
-            // Apply period filters
-            if (periodFrom.HasValue)
+            // Apply period filters (Year/Month based) - Fixed logic
+            if (yearFrom.HasValue && monthFrom.HasValue && yearTo.HasValue && monthTo.HasValue)
             {
-                query = query.Where(e => e.Activity.Period >= periodFrom.Value);
+                var fromDate = yearFrom.Value * 100 + monthFrom.Value; // e.g., 202502 for Feb 2025
+                var toDate = yearTo.Value * 100 + monthTo.Value; // e.g., 202603 for Mar 2026
+                
+                query = query.Where(a => 
+                    (a.Year * 100 + a.Month) >= fromDate &&
+                    (a.Year * 100 + a.Month) <= toDate
+                );
             }
-
-            if (periodTo.HasValue)
+            else if (yearFrom.HasValue && monthFrom.HasValue)
             {
-                query = query.Where(e => e.Activity.Period <= periodTo.Value);
+                var fromDate = yearFrom.Value * 100 + monthFrom.Value;
+                query = query.Where(a => (a.Year * 100 + a.Month) >= fromDate);
+            }
+            else if (yearTo.HasValue && monthTo.HasValue)
+            {
+                var toDate = yearTo.Value * 100 + monthTo.Value;
+                query = query.Where(a => (a.Year * 100 + a.Month) <= toDate);
             }
 
             // Apply location filter
-            if (!string.IsNullOrWhiteSpace(location))
+            if (locationId.HasValue)
             {
-                query = query.Where(e => e.Activity.Location == location);
+                query = query.Where(a => a.LocationId == locationId.Value);
             }
 
-            var emissions = await query.ToListAsync();
+            var activities = await query.ToListAsync();
 
             // Calculate totals by scope
-            var scope1Total = emissions
-                .Where(e => e.Scope == "1")
-                .Sum(e => e.CO2eq);
+            var scope1Total = activities
+                .Where(a => a.EmissionCategory.ScopeName == "Phạm vi 1")
+                .Sum(a => a.CO2eq!.Value);
 
-            var scope2Total = emissions
-                .Where(e => e.Scope == "2")
-                .Sum(e => e.CO2eq);
+            var scope2Total = activities
+                .Where(a => a.EmissionCategory.ScopeName == "Phạm vi 2")
+                .Sum(a => a.CO2eq!.Value);
 
-            var scope3Total = emissions
-                .Where(e => e.Scope == "3")
-                .Sum(e => e.CO2eq);
+            var scope3Total = activities
+                .Where(a => a.EmissionCategory.ScopeName == "Phạm vi 3")
+                .Sum(a => a.CO2eq!.Value);
 
             var totalCO2eq = scope1Total + scope2Total + scope3Total;
 
@@ -120,14 +138,19 @@ public class DashboardController : ControllerBase
                 Scope3Percentage = scope3Percentage,
                 Period = new PeriodDto
                 {
-                    From = periodFrom,
-                    To = periodTo
+                    From = yearFrom.HasValue && monthFrom.HasValue 
+                        ? new DateTime(yearFrom.Value, monthFrom.Value, 1) 
+                        : null,
+                    To = yearTo.HasValue && monthTo.HasValue 
+                        ? new DateTime(yearTo.Value, monthTo.Value, DateTime.DaysInMonth(yearTo.Value, monthTo.Value)) 
+                        : null
                 }
             };
 
             // Store in cache with 5-minute expiration
             var cacheOptions = new MemoryCacheEntryOptions()
-                .SetAbsoluteExpiration(_cacheDuration);
+                .SetAbsoluteExpiration(_cacheDuration)
+                .AddExpirationToken(new CancellationChangeToken(DashboardCacheSignal.Token));
 
             _cache.Set(cacheKey, summary, cacheOptions);
             _logger.LogInformation("Dashboard summary cached with key: {CacheKey}", cacheKey);
@@ -150,20 +173,24 @@ public class DashboardController : ControllerBase
     /// <summary>
     /// Get emissions data grouped by scope
     /// </summary>
-    /// <param name="periodFrom">Start period (optional)</param>
-    /// <param name="periodTo">End period (optional)</param>
-    /// <param name="location">Location filter: VPIC1, VPIC1-X, or empty for all (optional)</param>
+    /// <param name="yearFrom">Start year (optional)</param>
+    /// <param name="monthFrom">Start month (optional)</param>
+    /// <param name="yearTo">End year (optional)</param>
+    /// <param name="monthTo">End month (optional)</param>
+    /// <param name="locationId">Location ID filter (optional)</param>
     /// <returns>List of emissions grouped by scope</returns>
     [HttpGet("by-scope")]
     public async Task<ActionResult<ApiResponseDto<IEnumerable<ScopeEmissionDto>>>> GetByScope(
-        [FromQuery] DateTime? periodFrom,
-        [FromQuery] DateTime? periodTo,
-        [FromQuery] string? location)
+        [FromQuery] int? yearFrom,
+        [FromQuery] int? monthFrom,
+        [FromQuery] int? yearTo,
+        [FromQuery] int? monthTo,
+        [FromQuery] int? locationId)
     {
         try
         {
             // Generate cache key based on parameters
-            var cacheKey = $"dashboard_by_scope_{periodFrom?.ToString("yyyyMMdd") ?? "all"}_{periodTo?.ToString("yyyyMMdd") ?? "all"}_{location ?? "all"}";
+            var cacheKey = $"dashboard_by_scope_{yearFrom}_{monthFrom}_{yearTo}_{monthTo}_{locationId?.ToString() ?? "all"}";
 
             // Try to get from cache
             if (_cache.TryGetValue(cacheKey, out IEnumerable<ScopeEmissionDto>? cachedData) && cachedData != null)
@@ -175,63 +202,81 @@ public class DashboardController : ControllerBase
                 ));
             }
 
-            // Get all scopes
-            var scopes = await _scopeRepository.GetAllAsync();
-
-            // Get emissions with filters
-            var query = _emissionRepository.GetQueryable()
-                .Include(e => e.Activity)
+            // Get all unique scope names from activities
+            var query = _activityRepository.GetQueryable()
+                .Include(a => a.EmissionCategory)
+                .Include(a => a.Location)
+                .Where(a => a.CO2eq.HasValue)
+                .Where(a => !a.EmissionCategory.CategoryName.Contains("[GHG-1-02A]")) // Exclude GHG-1-02A
                 .AsQueryable();
 
-            // Apply period filters
-            if (periodFrom.HasValue)
+            // Apply period filters (Year/Month based) - Fixed logic
+            if (yearFrom.HasValue && monthFrom.HasValue && yearTo.HasValue && monthTo.HasValue)
             {
-                query = query.Where(e => e.Activity.Period >= periodFrom.Value);
+                var fromDate = yearFrom.Value * 100 + monthFrom.Value;
+                var toDate = yearTo.Value * 100 + monthTo.Value;
+                
+                query = query.Where(a => 
+                    (a.Year * 100 + a.Month) >= fromDate &&
+                    (a.Year * 100 + a.Month) <= toDate
+                );
+            }
+            else if (yearFrom.HasValue && monthFrom.HasValue)
+            {
+                var fromDate = yearFrom.Value * 100 + monthFrom.Value;
+                query = query.Where(a => (a.Year * 100 + a.Month) >= fromDate);
+            }
+            else if (yearTo.HasValue && monthTo.HasValue)
+            {
+                var toDate = yearTo.Value * 100 + monthTo.Value;
+                query = query.Where(a => (a.Year * 100 + a.Month) <= toDate);
             }
 
-            if (periodTo.HasValue)
+            if (locationId.HasValue)
             {
-                query = query.Where(e => e.Activity.Period <= periodTo.Value);
+                query = query.Where(a => a.LocationId == locationId.Value);
             }
 
-            // Apply location filter
-            if (!string.IsNullOrWhiteSpace(location))
-            {
-                query = query.Where(e => e.Activity.Location == location);
-            }
-
-            var emissions = await query.ToListAsync();
+            var activities = await query.ToListAsync();
 
             // Calculate total for percentage calculation
-            var totalCO2eq = emissions.Sum(e => e.CO2eq);
+            var totalCO2eq = activities.Sum(a => a.CO2eq!.Value);
 
-            // Group emissions by scope and create DTOs
-            var scopeEmissions = scopes
-                .OrderBy(s => s.DisplayOrder)
-                .Select(scope =>
+            // Group activities by scope and create DTOs
+            var scopeEmissions = activities
+                .GroupBy(a => a.EmissionCategory.ScopeName)
+                .Select(g => new
                 {
-                    var scopeNumber = scope.ScopeId.ToString();
-                    var scopeEmissionsList = emissions.Where(e => e.Scope == scopeNumber).ToList();
-                    var scopeTotal = scopeEmissionsList.Sum(e => e.CO2eq);
+                    ScopeName = g.Key,
+                    Activities = g.ToList()
+                })
+                .OrderBy(s => s.ScopeName) // Order by scope name
+                .Select(s =>
+                {
+                    var scopeTotal = s.Activities.Sum(a => a.CO2eq!.Value);
                     var percentage = totalCO2eq > 0
                         ? Math.Round((scopeTotal / totalCO2eq) * 100, 2)
                         : 0;
 
+                    // Extract scope number from "Phạm vi X" format
+                    var scopeId = s.ScopeName.Contains("1") ? 1 : s.ScopeName.Contains("2") ? 2 : 3;
+
                     return new ScopeEmissionDto
                     {
-                        ScopeId = scope.ScopeId,
-                        ScopeName = scope.ScopeName,
-                        Description = scope.Description,
+                        ScopeId = scopeId,
+                        ScopeName = s.ScopeName,
+                        Description = s.Activities.FirstOrDefault()?.EmissionCategory.Description,
                         TotalCO2eq = scopeTotal,
                         Percentage = percentage,
-                        ActivityCount = scopeEmissionsList.Select(e => e.ActivityId).Distinct().Count()
+                        ActivityCount = s.Activities.Count
                     };
                 })
                 .ToList();
 
             // Store in cache with 5-minute expiration
             var cacheOptions = new MemoryCacheEntryOptions()
-                .SetAbsoluteExpiration(_cacheDuration);
+                .SetAbsoluteExpiration(_cacheDuration)
+                .AddExpirationToken(new CancellationChangeToken(DashboardCacheSignal.Token));
 
             _cache.Set(cacheKey, scopeEmissions, cacheOptions);
             _logger.LogInformation("Dashboard by-scope data cached with key: {CacheKey}", cacheKey);
@@ -254,16 +299,20 @@ public class DashboardController : ControllerBase
     /// <summary>
     /// Get emissions data grouped by time periods (month/quarter/year)
     /// </summary>
-    /// <param name="periodFrom">Start period (optional)</param>
-    /// <param name="periodTo">End period (optional)</param>
+    /// <param name="yearFrom">Start year (optional)</param>
+    /// <param name="monthFrom">Start month (optional)</param>
+    /// <param name="yearTo">End year (optional)</param>
+    /// <param name="monthTo">End month (optional)</param>
     /// <param name="groupBy">Grouping type: month, quarter, or year (default: month)</param>
-    /// <param name="location">Location filter: VPIC1, VPIC1-X, or empty for all (optional)</param>
+    /// <param name="locationId">Location ID filter (optional)</param>
     /// <returns>List of emissions grouped by time period</returns>
     [HttpGet("by-time")]
     public async Task<ActionResult<ApiResponseDto<IEnumerable<TimeSeriesDataDto>>>> GetByTime(
-        [FromQuery] DateTime? periodFrom,
-        [FromQuery] DateTime? periodTo,
-        [FromQuery] string? location,
+        [FromQuery] int? yearFrom,
+        [FromQuery] int? monthFrom,
+        [FromQuery] int? yearTo,
+        [FromQuery] int? monthTo,
+        [FromQuery] int? locationId,
         [FromQuery] string groupBy = "month")
     {
         try
@@ -279,7 +328,7 @@ public class DashboardController : ControllerBase
             }
 
             // Generate cache key based on parameters
-            var cacheKey = $"dashboard_by_time_{periodFrom?.ToString("yyyyMMdd") ?? "all"}_{periodTo?.ToString("yyyyMMdd") ?? "all"}_{groupBy.ToLower()}_{location ?? "all"}";
+            var cacheKey = $"dashboard_by_time_{yearFrom}_{monthFrom}_{yearTo}_{monthTo}_{groupBy.ToLower()}_{locationId?.ToString() ?? "all"}";
 
             // Try to get from cache
             if (_cache.TryGetValue(cacheKey, out IEnumerable<TimeSeriesDataDto>? cachedData) && cachedData != null)
@@ -291,47 +340,129 @@ public class DashboardController : ControllerBase
                 ));
             }
 
-            // Get emissions with filters
-            var query = _emissionRepository.GetQueryable()
-                .Include(e => e.Activity)
+            // Get activities with filters
+            var query = _activityRepository.GetQueryable()
+                .Include(a => a.EmissionCategory)
+                    
+                .Include(a => a.Location)
+                .Where(a => a.CO2eq.HasValue)
+                .Where(a => !a.EmissionCategory.CategoryName.Contains("[GHG-1-02A]")) // Exclude GHG-1-02A
                 .AsQueryable();
 
-            // Apply period filters
-            if (periodFrom.HasValue)
+            // Apply period filters (Year/Month based) - Fixed logic
+            if (yearFrom.HasValue && monthFrom.HasValue && yearTo.HasValue && monthTo.HasValue)
             {
-                query = query.Where(e => e.Activity.Period >= periodFrom.Value);
+                var fromDate = yearFrom.Value * 100 + monthFrom.Value;
+                var toDate = yearTo.Value * 100 + monthTo.Value;
+                
+                query = query.Where(a => 
+                    (a.Year * 100 + a.Month) >= fromDate &&
+                    (a.Year * 100 + a.Month) <= toDate
+                );
+            }
+            else if (yearFrom.HasValue && monthFrom.HasValue)
+            {
+                var fromDate = yearFrom.Value * 100 + monthFrom.Value;
+                query = query.Where(a => (a.Year * 100 + a.Month) >= fromDate);
+            }
+            else if (yearTo.HasValue && monthTo.HasValue)
+            {
+                var toDate = yearTo.Value * 100 + monthTo.Value;
+                query = query.Where(a => (a.Year * 100 + a.Month) <= toDate);
             }
 
-            if (periodTo.HasValue)
+            if (locationId.HasValue)
             {
-                query = query.Where(e => e.Activity.Period <= periodTo.Value);
+                query = query.Where(a => a.LocationId == locationId.Value);
             }
 
-            // Apply location filter
-            if (!string.IsNullOrWhiteSpace(location))
-            {
-                query = query.Where(e => e.Activity.Location == location);
-            }
+            var activities = await query.ToListAsync();
 
-            var emissions = await query.ToListAsync();
-
-            // Group emissions by time period
-            var timeSeriesData = emissions
-                .GroupBy(e => GetPeriodKey(e.Activity.Period, groupBy.ToLower()))
+            // Group activities by time period
+            var timeSeriesData = activities
+                .GroupBy(a => GetPeriodKey(a.Year, a.Month, groupBy.ToLower()))
                 .Select(g => new TimeSeriesDataDto
                 {
                     Period = g.Key,
-                    Scope1 = g.Where(e => e.Scope == "1").Sum(e => e.CO2eq),
-                    Scope2 = g.Where(e => e.Scope == "2").Sum(e => e.CO2eq),
-                    Scope3 = g.Where(e => e.Scope == "3").Sum(e => e.CO2eq),
-                    Total = g.Sum(e => e.CO2eq)
+                    Scope1 = g.Where(a => a.EmissionCategory.ScopeName == "Phạm vi 1").Sum(a => a.CO2eq!.Value),
+                    Scope2 = g.Where(a => a.EmissionCategory.ScopeName == "Phạm vi 2").Sum(a => a.CO2eq!.Value),
+                    Scope3 = g.Where(a => a.EmissionCategory.ScopeName == "Phạm vi 3").Sum(a => a.CO2eq!.Value),
+                    Total = g.Sum(a => a.CO2eq!.Value)
                 })
                 .OrderBy(t => t.Period)
                 .ToList();
 
+            // Fill missing periods with zero values
+            if (yearFrom.HasValue && monthFrom.HasValue && yearTo.HasValue && monthTo.HasValue)
+            {
+                var allPeriods = new List<string>();
+                
+                if (groupBy.ToLower() == "month")
+                {
+                    // Generate all months in range
+                    var currentYear = yearFrom.Value;
+                    var currentMonth = monthFrom.Value;
+                    var endYear = yearTo.Value;
+                    var endMonth = monthTo.Value;
+                    
+                    while (currentYear < endYear || (currentYear == endYear && currentMonth <= endMonth))
+                    {
+                        allPeriods.Add($"{currentYear:D4}-{currentMonth:D2}");
+                        currentMonth++;
+                        if (currentMonth > 12)
+                        {
+                            currentMonth = 1;
+                            currentYear++;
+                        }
+                    }
+                }
+                else if (groupBy.ToLower() == "quarter")
+                {
+                    // Generate all quarters in range
+                    var startQuarter = (monthFrom.Value - 1) / 3 + 1;
+                    var endQuarter = (monthTo.Value - 1) / 3 + 1;
+                    
+                    for (int year = yearFrom.Value; year <= yearTo.Value; year++)
+                    {
+                        var firstQ = (year == yearFrom.Value) ? startQuarter : 1;
+                        var lastQ = (year == yearTo.Value) ? endQuarter : 4;
+                        
+                        for (int q = firstQ; q <= lastQ; q++)
+                        {
+                            allPeriods.Add($"{year}-Q{q}");
+                        }
+                    }
+                }
+                else if (groupBy.ToLower() == "year")
+                {
+                    // Generate all years in range
+                    for (int year = yearFrom.Value; year <= yearTo.Value; year++)
+                    {
+                        allPeriods.Add(year.ToString());
+                    }
+                }
+                
+                // Create complete list with zeros for missing periods
+                var completeData = allPeriods.Select(period =>
+                {
+                    var existing = timeSeriesData.FirstOrDefault(t => t.Period == period);
+                    return existing ?? new TimeSeriesDataDto
+                    {
+                        Period = period,
+                        Scope1 = 0,
+                        Scope2 = 0,
+                        Scope3 = 0,
+                        Total = 0
+                    };
+                }).ToList();
+                
+                timeSeriesData = completeData;
+            }
+
             // Store in cache with 5-minute expiration
             var cacheOptions = new MemoryCacheEntryOptions()
-                .SetAbsoluteExpiration(_cacheDuration);
+                .SetAbsoluteExpiration(_cacheDuration)
+                .AddExpirationToken(new CancellationChangeToken(DashboardCacheSignal.Token));
 
             _cache.Set(cacheKey, timeSeriesData, cacheOptions);
             _logger.LogInformation("Dashboard by-time data cached with key: {CacheKey}", cacheKey);
@@ -354,16 +485,20 @@ public class DashboardController : ControllerBase
     /// <summary>
     /// Get top emission sources
     /// </summary>
-    /// <param name="periodFrom">Start period (optional)</param>
-    /// <param name="periodTo">End period (optional)</param>
+    /// <param name="yearFrom">Start year (optional)</param>
+    /// <param name="monthFrom">Start month (optional)</param>
+    /// <param name="yearTo">End year (optional)</param>
+    /// <param name="monthTo">End month (optional)</param>
     /// <param name="top">Number of top sources to return (default: 5)</param>
-    /// <param name="location">Location filter: VPIC1, VPIC1-X, or empty for all (optional)</param>
+    /// <param name="locationId">Location ID filter (optional)</param>
     /// <returns>List of top emission sources</returns>
     [HttpGet("top-sources")]
     public async Task<ActionResult<ApiResponseDto<IEnumerable<TopSourceDto>>>> GetTopSources(
-        [FromQuery] DateTime? periodFrom,
-        [FromQuery] DateTime? periodTo,
-        [FromQuery] string? location,
+        [FromQuery] int? yearFrom,
+        [FromQuery] int? monthFrom,
+        [FromQuery] int? yearTo,
+        [FromQuery] int? monthTo,
+        [FromQuery] int? locationId,
         [FromQuery] int top = 5)
     {
         try
@@ -378,9 +513,10 @@ public class DashboardController : ControllerBase
             }
 
             // Generate cache key based on parameters
-            var cacheKey = $"dashboard_top_sources_{periodFrom?.ToString("yyyyMMdd") ?? "all"}_{periodTo?.ToString("yyyyMMdd") ?? "all"}_{top}_{location ?? "all"}";
+            var cacheKey = $"dashboard_top_sources_{yearFrom}_{monthFrom}_{yearTo}_{monthTo}_{top}_{locationId?.ToString() ?? "all"}";
 
-            // Try to get from cache
+            // Try to get from cache - TEMPORARILY DISABLED FOR DEBUGGING
+            /*
             if (_cache.TryGetValue(cacheKey, out IEnumerable<TopSourceDto>? cachedData) && cachedData != null)
             {
                 _logger.LogInformation("Dashboard top-sources data retrieved from cache with key: {CacheKey}", cacheKey);
@@ -389,58 +525,70 @@ public class DashboardController : ControllerBase
                     "Lấy danh sách nguồn phát thải hàng đầu thành công (từ cache)"
                 ));
             }
+            */
 
-            // Get emissions with filters
-            var query = _emissionRepository.GetQueryable()
-                .Include(e => e.Activity)
-                    .ThenInclude(a => a.Source)
-                        .ThenInclude(s => s.Category)
+            // Get activities with filters
+            var query = _activityRepository.GetQueryable()
+                .Include(a => a.EmissionCategory)
+                    
+                .Include(a => a.Location)
+                .Where(a => a.CO2eq.HasValue)
+                .Where(a => !a.EmissionCategory.CategoryName.Contains("[GHG-1-02A]")) // Exclude GHG-1-02A
                 .AsQueryable();
 
-            // Apply period filters
-            if (periodFrom.HasValue)
+            // Apply period filters (Year/Month based) - Fixed logic
+            if (yearFrom.HasValue && monthFrom.HasValue && yearTo.HasValue && monthTo.HasValue)
             {
-                query = query.Where(e => e.Activity.Period >= periodFrom.Value);
+                var fromDate = yearFrom.Value * 100 + monthFrom.Value;
+                var toDate = yearTo.Value * 100 + monthTo.Value;
+                
+                query = query.Where(a => 
+                    (a.Year * 100 + a.Month) >= fromDate &&
+                    (a.Year * 100 + a.Month) <= toDate
+                );
+            }
+            else if (yearFrom.HasValue && monthFrom.HasValue)
+            {
+                var fromDate = yearFrom.Value * 100 + monthFrom.Value;
+                query = query.Where(a => (a.Year * 100 + a.Month) >= fromDate);
+            }
+            else if (yearTo.HasValue && monthTo.HasValue)
+            {
+                var toDate = yearTo.Value * 100 + monthTo.Value;
+                query = query.Where(a => (a.Year * 100 + a.Month) <= toDate);
             }
 
-            if (periodTo.HasValue)
+            if (locationId.HasValue)
             {
-                query = query.Where(e => e.Activity.Period <= periodTo.Value);
+                query = query.Where(a => a.LocationId == locationId.Value);
             }
 
-            // Apply location filter
-            if (!string.IsNullOrWhiteSpace(location))
-            {
-                query = query.Where(e => e.Activity.Location == location);
-            }
-
-            var emissions = await query.ToListAsync();
+            var activities = await query.ToListAsync();
 
             // Calculate total for percentage calculation
-            var totalCO2eq = emissions.Sum(e => e.CO2eq);
+            var totalCO2eq = activities.Sum(a => a.CO2eq!.Value);
 
             // Group by source and calculate totals
-            var topSources = emissions
-                .GroupBy(e => new
+            var topSources = activities
+                .GroupBy(a => new
                 {
-                    e.Activity.SourceId,
-                    e.Activity.Source.SourceName,
-                    e.Activity.Source.Scope,
-                    e.Activity.Source.Category.CategoryName
+                    SourceName = a.EquipmentName ?? a.SourceName, // Use EquipmentName as source name
+                    ScopeName = a.EmissionCategory.ScopeName,
+                    CategoryName = a.EmissionCategory.CategoryName
                 })
                 .Select(g => new
                 {
                     SourceName = g.Key.SourceName,
-                    Scope = g.Key.Scope,
+                    ScopeName = g.Key.ScopeName,
                     Category = g.Key.CategoryName,
-                    CO2eq = g.Sum(e => e.CO2eq)
+                    CO2eq = g.Sum(a => a.CO2eq!.Value)
                 })
                 .OrderByDescending(s => s.CO2eq)
                 .Take(top)
                 .Select(s => new TopSourceDto
                 {
                     SourceName = s.SourceName,
-                    Scope = s.Scope,
+                    Scope = s.ScopeName.Contains("1") ? "1" : s.ScopeName.Contains("2") ? "2" : "3", // Extract scope number
                     Category = s.Category,
                     CO2eq = s.CO2eq,
                     Percentage = totalCO2eq > 0
@@ -451,7 +599,8 @@ public class DashboardController : ControllerBase
 
             // Store in cache with 5-minute expiration
             var cacheOptions = new MemoryCacheEntryOptions()
-                .SetAbsoluteExpiration(_cacheDuration);
+                .SetAbsoluteExpiration(_cacheDuration)
+                .AddExpirationToken(new CancellationChangeToken(DashboardCacheSignal.Token));
 
             _cache.Set(cacheKey, topSources, cacheOptions);
             _logger.LogInformation("Dashboard top-sources data cached with key: {CacheKey}", cacheKey);
@@ -474,18 +623,52 @@ public class DashboardController : ControllerBase
     /// <summary>
     /// Helper method to generate period key based on grouping type
     /// </summary>
-    /// <param name="date">Activity date</param>
+    /// <param name="year">Activity year</param>
+    /// <param name="month">Activity month</param>
     /// <param name="groupBy">Grouping type (month, quarter, year)</param>
     /// <returns>Period key string</returns>
-    private string GetPeriodKey(DateTime date, string groupBy)
+    private string GetPeriodKey(int year, int month, string groupBy)
     {
         return groupBy switch
         {
-            "month" => date.ToString("yyyy-MM"),
-            "quarter" => $"{date.Year}-Q{(date.Month - 1) / 3 + 1}",
-            "year" => date.Year.ToString(),
-            _ => date.ToString("yyyy-MM")
+            "month" => $"{year:D4}-{month:D2}",
+            "quarter" => $"{year}-Q{(month - 1) / 3 + 1}",
+            "year" => year.ToString(),
+            _ => $"{year:D4}-{month:D2}"
         };
     }
+    /// <summary>
+    /// Helper method to apply date range filter to activity query
+    /// </summary>
+    private IQueryable<GHGEmissions.Core.Entities.Activity> ApplyDateFilter(
+        IQueryable<GHGEmissions.Core.Entities.Activity> query,
+        int? yearFrom, int? monthFrom, int? yearTo, int? monthTo)
+    {
+        if (yearFrom.HasValue && monthFrom.HasValue && yearTo.HasValue && monthTo.HasValue)
+        {
+            // Create date range for comparison (e.g., 202502 for Feb 2025)
+            var fromDate = yearFrom.Value * 100 + monthFrom.Value;
+            var toDate = yearTo.Value * 100 + monthTo.Value;
+
+            query = query.Where(a =>
+                (a.Year * 100 + a.Month) >= fromDate &&
+                (a.Year * 100 + a.Month) <= toDate
+            );
+        }
+        else if (yearFrom.HasValue && monthFrom.HasValue)
+        {
+            var fromDate = yearFrom.Value * 100 + monthFrom.Value;
+            query = query.Where(a => (a.Year * 100 + a.Month) >= fromDate);
+        }
+        else if (yearTo.HasValue && monthTo.HasValue)
+        {
+            var toDate = yearTo.Value * 100 + monthTo.Value;
+            query = query.Where(a => (a.Year * 100 + a.Month) <= toDate);
+        }
+
+        return query;
+    }
+
 }
+
 

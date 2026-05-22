@@ -8,46 +8,63 @@ import {
   Tooltip,
 } from 'recharts';
 import { Empty } from 'antd';
+import { useTranslation } from 'react-i18next';
 import type { DashboardSummary } from '../../types';
 
 interface ScopePieChartProps {
   summary: DashboardSummary | null;
 }
 
-const COLORS = {
-  scope1: '#cf1322', // Red for Scope 1 - Direct emissions
-  scope2: '#faad14', // Orange for Scope 2 - Indirect energy
-  scope3: '#52c41a', // Green for Scope 3 - Value chain
+// Dynamic colors for scopes - Vibrant distinct colors
+const getDynamicScopeColors = (summary: DashboardSummary | null) => {
+  if (!summary) {
+    return {
+      scope1: '#FF6B35', // Orange-red for combustion (Scope 1)
+      scope2: '#1976D2', // Blue for electricity (Scope 2)
+      scope3: '#26A69A', // Teal for indirect (Scope 3)
+    };
+  }
+  
+  // Fixed colors for consistency
+  return {
+    scope1: '#FF6B35', // Always orange-red for Scope 1 (combustion)
+    scope2: '#1976D2', // Always blue for Scope 2 (electricity)
+    scope3: '#26A69A', // Always teal for Scope 3 (indirect)
+  };
 };
 
 const ScopePieChart: React.FC<ScopePieChartProps> = ({ summary }) => {
-  // Memoize chart data preparation
+  const { t } = useTranslation();
+  
+  // Memoize chart data preparation with dynamic colors
   const chartData = useMemo(() => {
-    if (!summary || summary.totalCO2eq === 0) return [];
+    if (!summary || summary.totalCO2e === 0) return [];
+    
+    const dynamicColors = getDynamicScopeColors(summary);
     
     return [
       {
-        name: 'Phạm vi 1',
+        name: t('dashboard.scope1'),
         value: summary.scope1,
         percentage: summary.scope1Percentage,
-        color: COLORS.scope1,
+        color: dynamicColors.scope1,
       },
       {
-        name: 'Phạm vi 2',
+        name: t('dashboard.scope2'),
         value: summary.scope2,
         percentage: summary.scope2Percentage,
-        color: COLORS.scope2,
+        color: dynamicColors.scope2,
       },
       {
-        name: 'Phạm vi 3',
+        name: t('dashboard.scope3'),
         value: summary.scope3,
         percentage: summary.scope3Percentage,
-        color: COLORS.scope3,
+        color: dynamicColors.scope3,
       },
     ].filter(item => item.value > 0); // Only show scopes with data
-  }, [summary]);
+  }, [summary, t]);
 
-  if (!summary || summary.totalCO2eq === 0 || chartData.length === 0) {
+  if (!summary || summary.totalCO2e === 0 || chartData.length === 0) {
     return (
       <div 
         style={{ 
@@ -58,10 +75,10 @@ const ScopePieChart: React.FC<ScopePieChartProps> = ({ summary }) => {
           flexDirection: 'column'
         }}
         role="img"
-        aria-label="Không có dữ liệu biểu đồ"
+        aria-label={t('dashboard.scopePieChart')}
       >
         <Empty 
-          description="Không có dữ liệu phát thải"
+          description={t('activities.noData')}
           image={Empty.PRESENTED_IMAGE_SIMPLE}
         />
       </div>
@@ -93,10 +110,10 @@ const ScopePieChart: React.FC<ScopePieChartProps> = ({ summary }) => {
             {data.name}
           </p>
           <p style={{ margin: '4px 0', fontSize: '12px', color: '#595959' }}>
-            <span style={{ fontWeight: 600 }}>{(data.value / 1000).toFixed(2)}</span> tCO₂eq
+            <span style={{ fontWeight: 600 }}>{data.value.toFixed(2)}</span> tCO₂e
           </p>
           <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#8c8c8c' }}>
-            {data.percentage.toFixed(1)}% của tổng
+            {data.percentage.toFixed(1)}% {t('dashboard.totalEmissionsTooltip').toLowerCase()}
           </p>
         </div>
       );
@@ -105,7 +122,7 @@ const ScopePieChart: React.FC<ScopePieChartProps> = ({ summary }) => {
   };
 
   return (
-    <div style={{ width: '100%', height: '100%', minHeight: '300px' }} role="img" aria-label="Biểu đồ tỷ lệ phát thải theo phạm vi">
+    <div style={{ width: '100%', height: '100%', minHeight: '300px' }} role="img" aria-label={t('dashboard.scopePieChart')}>
       <ResponsiveContainer width="100%" height="100%">
         <PieChart>
           <Pie

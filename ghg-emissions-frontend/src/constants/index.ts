@@ -37,3 +37,4 @@ export const PAGINATION = {
 } as const;
 
 export * from './api';
+export * from './colors';

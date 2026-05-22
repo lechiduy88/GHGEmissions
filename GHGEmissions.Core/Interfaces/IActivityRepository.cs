@@ -8,9 +8,9 @@ namespace GHGEmissions.Core.Interfaces;
 public interface IActivityRepository : IRepository<Activity>
 {
     /// <summary>
-    /// Get activities by source
+    /// Get activities by category
     /// </summary>
-    Task<IEnumerable<Activity>> GetBySourceAsync(int sourceId, CancellationToken cancellationToken = default);
+    Task<IEnumerable<Activity>> GetByCategoryAsync(int categoryId, CancellationToken cancellationToken = default);
     
     /// <summary>
     /// Get activities by period
@@ -26,4 +26,9 @@ public interface IActivityRepository : IRepository<Activity>
     /// Get activities with all related data
     /// </summary>
     Task<Activity?> GetWithDetailsAsync(int activityId, CancellationToken cancellationToken = default);
+    
+    /// <summary>
+    /// Get activities by year and optional location
+    /// </summary>
+    Task<IEnumerable<Activity>> GetActivitiesByYearAsync(int year, int? locationId = null, CancellationToken cancellationToken = default);
 }

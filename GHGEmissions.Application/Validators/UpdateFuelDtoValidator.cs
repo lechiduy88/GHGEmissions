@@ -27,10 +27,5 @@ public class UpdateFuelDtoValidator : AbstractValidator<UpdateFuelDto>
             .MaximumLength(500)
             .WithMessage("Nguồn tham chiếu không được vượt quá 500 ký tự")
             .When(x => !string.IsNullOrEmpty(x.SourceReference));
-
-        RuleFor(x => x.EffectiveDate)
-            .LessThanOrEqualTo(DateTime.Now)
-            .WithMessage("Ngày hiệu lực không được là ngày trong tương lai")
-            .When(x => x.EffectiveDate.HasValue);
     }
 }

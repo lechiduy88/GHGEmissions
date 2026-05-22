@@ -1,6 +1,6 @@
 import React from 'react';
-import { Navigate } from 'react-router-dom';
-import { Spin } from 'antd';
+import { Result, Spin } from 'antd';
+import { LockOutlined } from '@ant-design/icons';
 import { useAuth } from '../contexts/AuthContext';
 
 interface ProtectedRouteProps {
@@ -26,7 +26,22 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
   }
 
   if (!isAuthenticated) {
-    return <Navigate to="/login" replace />;
+    return (
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'center',
+          alignItems: 'center',
+          minHeight: '100vh',
+        }}
+      >
+        <Result
+          icon={<LockOutlined />}
+          title="Yêu cầu đăng nhập"
+          subTitle="Bạn cần đăng nhập để truy cập trang này"
+        />
+      </div>
+    );
   }
 
   return <>{children}</>;

@@ -140,15 +140,14 @@ public class AuditLoggingMiddleware
             // Extract table name and record ID from the path
             var (tableName, recordId) = ExtractTableAndRecordId(context.Request.Path);
 
-            // Create audit log entry
             var auditLog = new AuditLog
             {
                 UserId = userId,
                 Action = action,
-                TableAffected = tableName,
-                RecordId = recordId,
-                ChangesBefore = action == "UPDATE" || action == "DELETE" ? requestBody : null,
-                ChangesAfter = action == "CREATE" || action == "UPDATE" ? responseBody : null,
+                TableAffected = TruncateString(tableName, 100),
+                RecordId = recordId, // Use 0 for CREATE operations, actual ID for UPDATE/DELETE
+                ChangesBefore = action == "UPDATE" || action == "DELETE" ? TruncateString(requestBody, 4000) : null,
+                ChangesAfter = action == "CREATE" || action == "UPDATE" ? TruncateString(responseBody, 4000) : null,
                 Timestamp = DateTime.UtcNow
             };
 
@@ -161,14 +160,14 @@ public class AuditLoggingMiddleware
         }
     }
 
-    private (string tableName, int recordId) ExtractTableAndRecordId(PathString path)
+    private (string? tableName, int recordId) ExtractTableAndRecordId(PathString path)
     {
         // Parse path like "/api/activities/123" or "/api/activities"
         var segments = path.Value?.Split('/', StringSplitOptions.RemoveEmptyEntries) ?? Array.Empty<string>();
         
         if (segments.Length < 2)
         {
-            return ("Unknown", 0);
+            return (null, 0);
         }
 
         // Get the controller name (e.g., "activities")
@@ -182,6 +181,12 @@ public class AuditLoggingMiddleware
         }
 
         return (tableName, recordId);
+    }
+
+    private string? TruncateString(string? value, int maxLength)
+    {
+        if (string.IsNullOrEmpty(value)) return value;
+        return value.Length <= maxLength ? value : value.Substring(0, maxLength);
     }
 }
 

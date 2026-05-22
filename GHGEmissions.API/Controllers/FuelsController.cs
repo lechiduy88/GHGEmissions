@@ -1,31 +1,36 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Caching.Memory;
 using GHGEmissions.Core.DTOs;
 using GHGEmissions.Core.Entities;
 using GHGEmissions.Core.Interfaces;
+using Mapster;
 
 namespace GHGEmissions.API.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize]
 public class FuelsController : ControllerBase
 {
     private readonly IFuelRepository _fuelRepository;
+    private readonly IMemoryCache _cache;
     private readonly ILogger<FuelsController> _logger;
+    private const string FuelsCacheKey = "Fuels_All";
 
     public FuelsController(
         IFuelRepository fuelRepository,
+        IMemoryCache cache,
         ILogger<FuelsController> logger)
     {
         _fuelRepository = fuelRepository;
+        _cache = cache;
         _logger = logger;
     }
 
     /// <summary>
     /// Get all fuels with optional filtering
     /// </summary>
-    /// <param name="activeOnly">Filter only active fuels</param>
+    /// <param name="activeOnly">Filter only active fuels (ignored - all fuels returned)</param>
     /// <returns>List of fuels</returns>
     [HttpGet]
     public async Task<ActionResult<ApiResponseDto<IEnumerable<FuelDto>>>> GetFuels(
@@ -33,35 +38,21 @@ public class FuelsController : ControllerBase
     {
         try
         {
-            IEnumerable<Fuel> fuels;
-
-            if (activeOnly)
+            if (!_cache.TryGetValue(FuelsCacheKey, out List<FuelDto>? fuelDtos))
             {
-                fuels = await _fuelRepository.GetActiveFuelsAsync();
-            }
-            else
-            {
-                fuels = await _fuelRepository.GetAllAsync();
-            }
+                // Note: activeOnly parameter ignored since IsActive column was removed
+                var fuels = await _fuelRepository.GetAllAsync();
+                fuelDtos = fuels.Adapt<List<FuelDto>>();
 
-            var fuelDtos = fuels
-                .Select(f => new FuelDto
-                {
-                    FuelId = f.FuelId,
-                    FuelName = f.FuelName,
-                    Unit = f.Unit,
-                    EmissionFactor = f.EmissionFactor,
-                    SourceReference = f.SourceReference,
-                    Version = f.Version,
-                    EffectiveDate = f.EffectiveDate,
-                    IsActive = f.IsActive,
-                    CreatedAt = f.CreatedAt,
-                    UpdatedAt = f.UpdatedAt
-                })
-                .ToList();
+                var cacheEntryOptions = new MemoryCacheEntryOptions()
+                    .SetAbsoluteExpiration(TimeSpan.FromMinutes(30))
+                    .SetSlidingExpiration(TimeSpan.FromMinutes(10));
+
+                _cache.Set(FuelsCacheKey, fuelDtos, cacheEntryOptions);
+            }
 
             return Ok(ApiResponseDto<IEnumerable<FuelDto>>.SuccessResponse(
-                fuelDtos,
+                fuelDtos!,
                 "Lấy danh sách nhiên liệu thành công"
             ));
         }
@@ -95,19 +86,7 @@ public class FuelsController : ControllerBase
                 ));
             }
 
-            var fuelDto = new FuelDto
-            {
-                FuelId = fuel.FuelId,
-                FuelName = fuel.FuelName,
-                Unit = fuel.Unit,
-                EmissionFactor = fuel.EmissionFactor,
-                SourceReference = fuel.SourceReference,
-                Version = fuel.Version,
-                EffectiveDate = fuel.EffectiveDate,
-                IsActive = fuel.IsActive,
-                CreatedAt = fuel.CreatedAt,
-                UpdatedAt = fuel.UpdatedAt
-            };
+            var fuelDto = fuel.Adapt<FuelDto>();
 
             return Ok(ApiResponseDto<FuelDto>.SuccessResponse(
                 fuelDto,
@@ -163,29 +142,14 @@ public class FuelsController : ControllerBase
                 FuelName = createDto.FuelName,
                 Unit = createDto.Unit,
                 EmissionFactor = createDto.EmissionFactor,
-                SourceReference = createDto.SourceReference,
-                Version = 1,
-                EffectiveDate = createDto.EffectiveDate ?? DateTime.UtcNow,
-                IsActive = createDto.IsActive,
-                CreatedAt = DateTime.UtcNow,
-                UpdatedAt = DateTime.UtcNow
+                SourceReference = createDto.SourceReference
             };
 
             var createdFuel = await _fuelRepository.AddAsync(fuel);
 
-            var fuelDto = new FuelDto
-            {
-                FuelId = createdFuel.FuelId,
-                FuelName = createdFuel.FuelName,
-                Unit = createdFuel.Unit,
-                EmissionFactor = createdFuel.EmissionFactor,
-                SourceReference = createdFuel.SourceReference,
-                Version = createdFuel.Version,
-                EffectiveDate = createdFuel.EffectiveDate,
-                IsActive = createdFuel.IsActive,
-                CreatedAt = createdFuel.CreatedAt,
-                UpdatedAt = createdFuel.UpdatedAt
-            };
+            _cache.Remove(FuelsCacheKey);
+
+            var fuelDto = createdFuel.Adapt<FuelDto>();
 
             return CreatedAtAction(
                 nameof(GetFuel),
@@ -256,37 +220,16 @@ public class FuelsController : ControllerBase
                 ));
             }
 
-            // If emission factor changed, increment version
-            bool emissionFactorChanged = fuel.EmissionFactor != updateDto.EmissionFactor;
-            
             fuel.FuelName = updateDto.FuelName;
             fuel.Unit = updateDto.Unit;
             fuel.EmissionFactor = updateDto.EmissionFactor;
             fuel.SourceReference = updateDto.SourceReference;
-            fuel.IsActive = updateDto.IsActive;
-            fuel.UpdatedAt = DateTime.UtcNow;
-
-            if (emissionFactorChanged)
-            {
-                fuel.Version += 1;
-                fuel.EffectiveDate = updateDto.EffectiveDate ?? DateTime.UtcNow;
-            }
 
             await _fuelRepository.UpdateAsync(fuel);
 
-            var fuelDto = new FuelDto
-            {
-                FuelId = fuel.FuelId,
-                FuelName = fuel.FuelName,
-                Unit = fuel.Unit,
-                EmissionFactor = fuel.EmissionFactor,
-                SourceReference = fuel.SourceReference,
-                Version = fuel.Version,
-                EffectiveDate = fuel.EffectiveDate,
-                IsActive = fuel.IsActive,
-                CreatedAt = fuel.CreatedAt,
-                UpdatedAt = fuel.UpdatedAt
-            };
+            _cache.Remove(FuelsCacheKey);
+
+            var fuelDto = fuel.Adapt<FuelDto>();
 
             return Ok(ApiResponseDto<FuelDto>.SuccessResponse(
                 fuelDto,
@@ -335,8 +278,10 @@ public class FuelsController : ControllerBase
 
             await _fuelRepository.DeleteAsync(fuel);
 
+            _cache.Remove(FuelsCacheKey);
+
             return Ok(ApiResponseDto<object>.SuccessResponse(
-                null,
+                null!,
                 "Xóa nhiên liệu thành công"
             ));
         }
@@ -372,21 +317,7 @@ public class FuelsController : ControllerBase
 
             var history = await _fuelRepository.GetEmissionFactorHistoryAsync(fuel.FuelName);
 
-            var historyDtos = history
-                .Select(f => new FuelDto
-                {
-                    FuelId = f.FuelId,
-                    FuelName = f.FuelName,
-                    Unit = f.Unit,
-                    EmissionFactor = f.EmissionFactor,
-                    SourceReference = f.SourceReference,
-                    Version = f.Version,
-                    EffectiveDate = f.EffectiveDate,
-                    IsActive = f.IsActive,
-                    CreatedAt = f.CreatedAt,
-                    UpdatedAt = f.UpdatedAt
-                })
-                .ToList();
+            var historyDtos = history.Adapt<List<FuelDto>>();
 
             return Ok(ApiResponseDto<IEnumerable<FuelDto>>.SuccessResponse(
                 historyDtos,

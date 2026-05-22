@@ -10,9 +10,4 @@ public class FuelDto
     public string Unit { get; set; } = string.Empty;
     public decimal EmissionFactor { get; set; }
     public string? SourceReference { get; set; }
-    public int Version { get; set; }
-    public DateTime EffectiveDate { get; set; }
-    public bool IsActive { get; set; }
-    public DateTime CreatedAt { get; set; }
-    public DateTime UpdatedAt { get; set; }
 }

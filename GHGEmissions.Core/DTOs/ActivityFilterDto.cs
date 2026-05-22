@@ -4,10 +4,14 @@ public class ActivityFilterDto
 {
     public string? Scope { get; set; }
     public int? CategoryId { get; set; }
-    public int? SourceId { get; set; }
+    public string? SourceName { get; set; }
     public int? FuelId { get; set; }
-    public DateTime? PeriodFrom { get; set; }
-    public DateTime? PeriodTo { get; set; }
+    public int? LocationId { get; set; }
+    public string? Location { get; set; }
+    public int? YearFrom { get; set; }
+    public int? MonthFrom { get; set; }
+    public int? YearTo { get; set; }
+    public int? MonthTo { get; set; }
     public int? CreatedBy { get; set; }
     public int? DataSourceId { get; set; }
     public string? VerificationStatus { get; set; }

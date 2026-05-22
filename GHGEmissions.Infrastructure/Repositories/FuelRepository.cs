@@ -15,12 +15,11 @@ public class FuelRepository : Repository<Fuel>, IFuelRepository
     }
 
     /// <summary>
-    /// Get active fuels
+    /// Get active fuels (all fuels since IsActive column was removed)
     /// </summary>
     public async Task<IEnumerable<Fuel>> GetActiveFuelsAsync(CancellationToken cancellationToken = default)
     {
         return await _dbSet
-            .Where(f => f.IsActive)
             .OrderBy(f => f.FuelName)
             .ToListAsync(cancellationToken);
     }
@@ -41,7 +40,6 @@ public class FuelRepository : Repository<Fuel>, IFuelRepository
     {
         return await _dbSet
             .Where(f => f.FuelName == fuelName)
-            .OrderByDescending(f => f.Version)
             .ToListAsync(cancellationToken);
     }
 }

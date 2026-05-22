@@ -1,107 +1,69 @@
-// Core entity types based on the backend API
+// Core entity types based on the new database schema
 
-export interface Scope {
-  id: number;
-  name: string;
-  description: string;
-  icon?: string;
-}
+// Import and re-export new schema types
+export * from './Activity';
+export * from './EmissionCategory';
+export * from './Location';
 
-export interface Category {
-  id: number;
-  scopeId: number;
-  name: string;
-  description: string;
-  icon?: string;
-  order: number;
-}
-
-export interface EmissionSource {
-  sourceId: number;
-  sourceName: string;
-  scope: '1' | '2' | '3';
-  location: string; // VPIC1 or VPIC1-X
-  category: string;
-  description: string;
-}
-
+// Fuel types (preserved - no schema changes)
 export interface Fuel {
   fuelId: number;
   fuelName: string;
   unit: string;
   emissionFactor: number;
-  sourceReference: string;
-  version: number;
-  effectiveDate: string;
+  sourceReference?: string;
+  version?: string;
+  effectiveDate?: string;
 }
 
-export interface Activity {
-  activityId: number;
-  sourceId: number;
-  fuelId: number;
-  quantity: number;
-  unit: string;
-  equipmentName: string;
-  location: string; // VPIC1 or VPIC1-X
-  dataSource: string;
-  period: string;
-  inputMode: 'yearly' | 'monthly';
-  isYearlyTotal: boolean;
-  createdBy: number;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface Emission {
-  emissionId: number;
-  activityId: number;
-  co2eq: number;
-  scope: '1' | '2' | '3';
-  calculationMethod: string;
-  verifiedBy?: number;
-  createdAt: string;
-}
-
+// DataSource types (preserved - no schema changes)
 export interface DataSource {
   dataSourceId: number;
   sourceName: string;
-  description: string;
-  reliabilityLevel: 'high' | 'medium' | 'low';
+  description?: string;
+  reliabilityLevel: string;
 }
 
-export interface Verification {
-  verificationId: number;
-  activityId: number;
-  verifiedBy: number;
-  verificationDate: string;
-  status: 'verified' | 'rejected';
-  notes: string;
+// Activity filter and pagination types
+export interface ActivityFilterDto {
+  scope?: string;
+  categoryId?: number;
+  sourceName?: string;
+  fuelId?: number;
+  yearFrom?: number;
+  monthFrom?: number;
+  yearTo?: number;
+  monthTo?: number;
+  locationId?: number;
+  createdBy?: number;
+  dataSourceId?: number;
+  pageNumber?: number;
+  pageSize?: number;
+  sortBy?: string;
+  sortOrder?: string;
 }
 
-export interface Attachment {
-  attachmentId: number;
-  activityId: number;
-  filePath: string;
-  fileName: string;
-  fileSize: number;
-  fileType: string;
-  uploadedBy: number;
-  uploadedAt: string;
+export interface PagedResultDto<T> {
+  items: T[];
+  totalCount: number;
+  pageNumber: number;
+  pageSize: number;
 }
 
+// Report types (preserved - no schema changes)
 export interface Report {
   reportId: number;
   title: string;
   period: string;
-  scope?: '1' | '2' | '3' | 'all';
+  scope?: string;
   generatedBy: number;
-  createdAt: string;
   filePath: string;
-  format: 'pdf' | 'excel';
+  format: string;
 }
 
+// Dashboard and analytics types
 export interface DashboardSummary {
-  totalCO2eq: number;
+  totalCO2e: number;
   scope1: number;
   scope2: number;
   scope3: number;
@@ -126,15 +88,16 @@ export interface TopSource {
   sourceName: string;
   scope?: string;
   category?: string;
-  co2eq: number;
+  CO2e: number;
   percentage: number;
 }
 
+// User and authentication types (preserved - no schema changes)
 export interface User {
   userId: number;
   username: string;
   email: string;
-  role: 'Nhập liệu viên' | 'Kiểm định viên' | 'Quản trị viên';
+  role: 'Admin' | 'Người nhập liệu';
 }
 
 export interface AuthResponse {
@@ -143,9 +106,32 @@ export interface AuthResponse {
   user: User;
 }
 
+// API response wrapper
 export interface ApiResponse<T> {
   success: boolean;
   data?: T;
   message?: string;
   errors?: string[];
 }
+
+export interface ScopeEmission {
+  scopeId: number;
+  scopeName: string;
+  description?: string;
+  totalCO2eq: number;
+  percentage: number;
+  activityCount: number;
+}
+
+export interface DashboardFilterDto {
+  yearFrom?: number;
+  monthFrom?: number;
+  yearTo?: number;
+  monthTo?: number;
+  locationId?: number;
+  groupBy?: string;
+  top?: number;
+  _t?: number;
+}
+
+

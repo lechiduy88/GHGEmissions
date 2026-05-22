@@ -1,6 +1,6 @@
 // Axios instance configuration
 import axios, { AxiosError } from 'axios';
-import type { AxiosRequestConfig, AxiosResponse } from 'axios';
+import type { AxiosResponse } from 'axios';
 import { API_BASE_URL } from '../constants';
 
 // Create axios instance
@@ -9,6 +9,9 @@ const axiosInstance = axios.create({
   timeout: 30000,
   headers: {
     'Content-Type': 'application/json',
+    'Cache-Control': 'no-cache, no-store, must-revalidate',
+    'Pragma': 'no-cache',
+    'Expires': '0',
   },
 });
 
@@ -37,20 +40,17 @@ axiosInstance.interceptors.response.use(
     return response;
   },
   async (error: AxiosError) => {
-    // Handle 401 Unauthorized - redirect to login
+    // Handle 401 Unauthorized errors
     if (error.response?.status === 401) {
-      // Clear auth data
+      console.warn('401 Unauthorized - Token expired');
+      
+      // Clear authentication data
       localStorage.removeItem('token');
       localStorage.removeItem('refreshToken');
       localStorage.removeItem('user');
       
-      // Set session expired flag for login page to show message
-      sessionStorage.setItem('sessionExpired', 'true');
-      
-      // Redirect to login if not already there
-      if (!window.location.pathname.includes('/login')) {
-        window.location.href = '/login';
-      }
+      // Emit custom event to trigger login modal
+      window.dispatchEvent(new CustomEvent('auth:unauthorized'));
     }
 
     return Promise.reject(error);

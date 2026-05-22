@@ -1,80 +1,46 @@
 import axiosInstance from '../utils/axios';
 import { API_ENDPOINTS } from '../constants';
 import type {
-  Scope,
-  Category,
-  EmissionSource,
   Fuel,
-  Activity,
   DataSource,
-  Verification,
   DashboardSummary,
   TimeSeriesData,
   TopSource,
   Report,
+  ScopeEmission,
+  DashboardFilterDto,
 } from '../types';
+import { activityService } from './activityService';
+import { emissionCategoryService } from './emissionCategoryService';
+import { locationService } from './locationService';
+import { userService } from './userService';
+import i18n from '../i18n/config';
 
-// Scopes and Categories
-export const scopesService = {
-  getAll: async (): Promise<Scope[]> => {
-    const response = await axiosInstance.get(API_ENDPOINTS.SCOPES);
-    return response.data;
-  },
-
-  getCategories: async (scopeId: number): Promise<Category[]> => {
-    const response = await axiosInstance.get(`${API_ENDPOINTS.SCOPES}/${scopeId}/categories`);
-    return response.data;
-  },
+// Helper function to translate data source names
+const translateDataSourceName = (sourceId: number): string => {
+  const t = i18n.t.bind(i18n);
+  const mapping: Record<number, string> = {
+    2: t('dataSources.invoice'),
+    3: t('dataSources.warehouseReport'),
+    6: t('dataSources.hrStatistics'),
+    7: t('dataSources.safetyDept'),
+    8: t('dataSources.meter'),
+  };
+  return mapping[sourceId] || '';
 };
 
-export const categoriesService = {
-  getAll: async (): Promise<Category[]> => {
-    const response = await axiosInstance.get(API_ENDPOINTS.CATEGORIES);
-    return response.data;
-  },
-
-  create: async (category: Partial<Category>): Promise<Category> => {
-    const response = await axiosInstance.post(API_ENDPOINTS.CATEGORIES, category);
-    return response.data;
-  },
-
-  update: async (id: number, category: Partial<Category>): Promise<Category> => {
-    const response = await axiosInstance.put(`${API_ENDPOINTS.CATEGORIES}/${id}`, category);
-    return response.data;
-  },
-
-  delete: async (id: number): Promise<void> => {
-    await axiosInstance.delete(`${API_ENDPOINTS.CATEGORIES}/${id}`);
-  },
+// Helper function to translate data source descriptions
+const translateDataSourceDesc = (sourceId: number): string => {
+  const t = i18n.t.bind(i18n);
+  const mapping: Record<number, string> = {
+    2: t('dataSources.invoiceDesc'),
+    3: t('dataSources.warehouseReportDesc'),
+    6: t('dataSources.hrStatisticsDesc'),
+    7: t('dataSources.safetyDeptDesc'),
+    8: t('dataSources.meterDesc'),
+  };
+  return mapping[sourceId] || '';
 };
-
-// Emission Sources
-export const emissionSourcesService = {
-  getAll: async (): Promise<EmissionSource[]> => {
-    const response = await axiosInstance.get(API_ENDPOINTS.EMISSION_SOURCES);
-    return response.data;
-  },
-
-  getById: async (id: number): Promise<EmissionSource> => {
-    const response = await axiosInstance.get(`${API_ENDPOINTS.EMISSION_SOURCES}/${id}`);
-    return response.data;
-  },
-
-  create: async (source: Partial<EmissionSource>): Promise<EmissionSource> => {
-    const response = await axiosInstance.post(API_ENDPOINTS.EMISSION_SOURCES, source);
-    return response.data;
-  },
-
-  update: async (id: number, source: Partial<EmissionSource>): Promise<EmissionSource> => {
-    const response = await axiosInstance.put(`${API_ENDPOINTS.EMISSION_SOURCES}/${id}`, source);
-    return response.data;
-  },
-
-  delete: async (id: number): Promise<void> => {
-    await axiosInstance.delete(`${API_ENDPOINTS.EMISSION_SOURCES}/${id}`);
-  },
-};
-
 // Fuels
 export const fuelsService = {
   getAll: async (): Promise<Fuel[]> => {
@@ -102,90 +68,69 @@ export const fuelsService = {
   },
 };
 
-// Activities
-export const activitiesService = {
-  getAll: async (params?: any): Promise<Activity[]> => {
-    const response = await axiosInstance.get(API_ENDPOINTS.ACTIVITIES, { params });
-    return response.data;
-  },
-
-  getById: async (id: number): Promise<Activity> => {
-    const response = await axiosInstance.get(`${API_ENDPOINTS.ACTIVITIES}/${id}`);
-    return response.data;
-  },
-
-  create: async (activity: Partial<Activity>): Promise<Activity> => {
-    const response = await axiosInstance.post(API_ENDPOINTS.ACTIVITIES, activity);
-    return response.data;
-  },
-
-  update: async (id: number, activity: Partial<Activity>): Promise<Activity> => {
-    const response = await axiosInstance.put(`${API_ENDPOINTS.ACTIVITIES}/${id}`, activity);
-    return response.data;
-  },
-
-  delete: async (id: number): Promise<void> => {
-    await axiosInstance.delete(`${API_ENDPOINTS.ACTIVITIES}/${id}`);
-  },
-
-  getSummary: async (params?: any): Promise<any> => {
-    const response = await axiosInstance.get(API_ENDPOINTS.ACTIVITIES_SUMMARY, { params });
-    return response.data;
-  },
-
-  export: async (params?: any): Promise<Blob> => {
-    const response = await axiosInstance.get(API_ENDPOINTS.ACTIVITIES_EXPORT, {
-      params,
-      responseType: 'blob',
-    });
-    return response.data;
-  },
-};
-
 // Data Sources
 export const dataSourcesService = {
   getAll: async (): Promise<DataSource[]> => {
-    const response = await axiosInstance.get(API_ENDPOINTS.DATA_SOURCES);
-    return response.data;
-  },
-};
-
-// Verifications
-export const verificationsService = {
-  verify: async (activityId: number, notes: string): Promise<Verification> => {
-    const response = await axiosInstance.post(`${API_ENDPOINTS.ACTIVITIES}/${activityId}/verify`, { notes });
-    return response.data;
-  },
-
-  reject: async (activityId: number, reason: string): Promise<Verification> => {
-    const response = await axiosInstance.post(`${API_ENDPOINTS.ACTIVITIES}/${activityId}/reject`, { reason });
-    return response.data;
-  },
-
-  getAll: async (): Promise<Verification[]> => {
-    const response = await axiosInstance.get(API_ENDPOINTS.VERIFICATIONS);
-    return response.data;
+    const sources = [
+      {
+        dataSourceId: 2,
+        sourceName: 'Hóa đơn mua hàng',
+        description: 'Hóa đơn mua điện, nhiên liệu, xăng từ nhà cung cấp',
+        reliabilityLevel: 'high',
+      },
+      {
+        dataSourceId: 3,
+        sourceName: 'Báo cáo xuất kho / Thống kê',
+        description: 'Dữ liệu từ báo cáo xuất kho QLK, thống kê phòng ban',
+        reliabilityLevel: 'medium',
+      },
+      {
+        dataSourceId: 6,
+        sourceName: 'Thống kê nhân sự',
+        description: 'Số người hàng tháng từ phòng Nhân sự',
+        reliabilityLevel: 'medium',
+      },
+      {
+        dataSourceId: 7,
+        sourceName: 'Thống kê phòng ATMT',
+        description: 'Dữ liệu từ phòng An toàn Môi trường',
+        reliabilityLevel: 'medium',
+      },
+      {
+        dataSourceId: 8,
+        sourceName: 'Đồng hồ đo',
+        description: 'Dữ liệu theo dõi đồng hồ tại lò',
+        reliabilityLevel: 'high',
+      },
+    ];
+    
+    // Translate names and descriptions based on current language
+    return sources.map(source => ({
+      ...source,
+      sourceName: translateDataSourceName(source.dataSourceId),
+      description: translateDataSourceDesc(source.dataSourceId),
+    }));
   },
 };
 
 // Dashboard
 export const dashboardService = {
-  getSummary: async (params?: any): Promise<DashboardSummary> => {
+  getSummary: async (params?: DashboardFilterDto): Promise<DashboardSummary> => {
     const response = await axiosInstance.get(API_ENDPOINTS.DASHBOARD.SUMMARY, { params });
     return response.data;
   },
 
-  getByScope: async (params?: any): Promise<any> => {
+  getByScope: async (params?: DashboardFilterDto): Promise<ScopeEmission[]> => {
     const response = await axiosInstance.get(API_ENDPOINTS.DASHBOARD.BY_SCOPE, { params });
     return response.data;
   },
 
-  getByTime: async (params?: any): Promise<TimeSeriesData[]> => {
+  getByTime: async (params?: DashboardFilterDto): Promise<TimeSeriesData[]> => {
     const response = await axiosInstance.get(API_ENDPOINTS.DASHBOARD.BY_TIME, { params });
     return response.data;
   },
 
-  getTopSources: async (params?: any): Promise<TopSource[]> => {
+  getTopSources: async (params?: DashboardFilterDto): Promise<TopSource[]> => {
     const response = await axiosInstance.get(API_ENDPOINTS.DASHBOARD.TOP_SOURCES, { params });
     return response.data;
   },
@@ -210,3 +155,68 @@ export const reportsService = {
     return response.data;
   },
 };
+
+
+// Users - Use imported service
+export const usersService = userService;
+
+// Unified API Service
+export const apiService = {
+  // Emission Categories (replaces Scopes and Categories)
+  getEmissionCategories: emissionCategoryService.getAll,
+  getEmissionCategory: emissionCategoryService.getById,
+  createEmissionCategory: emissionCategoryService.create,
+  updateEmissionCategory: emissionCategoryService.update,
+  deleteEmissionCategory: emissionCategoryService.delete,
+  getEmissionCategoriesByScope: emissionCategoryService.getCategoriesByScope,
+
+  // Locations
+  getLocations: locationService.getLocations,
+  getLocation: locationService.getLocationById,
+
+  // Fuels
+  getFuels: fuelsService.getAll,
+  getFuel: fuelsService.getById,
+  createFuel: fuelsService.create,
+  updateFuel: fuelsService.update,
+  deleteFuel: fuelsService.delete,
+
+  // Activities (includes attachments as JSON)
+  getActivities: activityService.getActivities,
+  getActivity: activityService.getActivityById,
+  createActivity: activityService.createActivity,
+  updateActivity: activityService.updateActivity,
+  deleteActivity: activityService.deleteActivity,
+  getActivitiesByYear: activityService.getActivitiesByYear,
+  getActivitiesByScope: activityService.getActivitiesByScope,
+  getActivitiesSummary: activityService.getSummary,
+  exportActivities: activityService.export,
+  uploadAttachment: activityService.uploadAttachment,
+  deleteAttachment: activityService.deleteAttachment,
+  importExcelActivities: activityService.importExcelActivities,
+
+  // Data Sources (preserved - no changes)
+  getDataSources: dataSourcesService.getAll,
+
+  // Dashboard (preserved - no changes)
+  getDashboardSummary: dashboardService.getSummary,
+  getDashboardByScope: dashboardService.getByScope,
+  getDashboardByTime: dashboardService.getByTime,
+  getDashboardTopSources: dashboardService.getTopSources,
+
+  // Reports (preserved - no changes)
+  getReports: reportsService.getAll,
+  createReport: reportsService.create,
+  downloadReport: reportsService.download,
+
+  // Users (preserved - no changes)
+  getUsers: usersService.getAll,
+  getUser: usersService.getById,
+  createUser: usersService.create,
+  updateUser: usersService.update,
+  deleteUser: usersService.delete,
+  changeUserPassword: usersService.changePassword,
+  toggleUserStatus: usersService.toggleStatus,
+};
+
+export default apiService;

@@ -173,7 +173,6 @@ public class ChartService : IChartService
         catch (Exception ex)
         {
             // If chart generation fails, return empty chart
-            Console.WriteLine($"Error generating chart: {ex.Message}");
             return GenerateEmptyChart("Lỗi tạo biểu đồ");
         }
     }

@@ -1,4 +1,4 @@
-// Utility functions
+﻿// Utility functions
 
 /**
  * Format number with thousand separators
@@ -27,11 +27,11 @@ export const formatDateTime = (date: string | Date): string => {
 };
 
 /**
- * Calculate CO2eq
+ * Calculate CO2e
  */
-export const calculateCO2eq = (quantity: number, emissionFactor: number): number => {
-  const co2eq = quantity * emissionFactor;
-  return Math.round(co2eq * 100) / 100;
+export const calculateCO2e = (quantity: number, emissionFactor: number): number => {
+  const CO2e = quantity * emissionFactor;
+  return Math.round(CO2e * 100) / 100;
 };
 
 /**
@@ -64,9 +64,9 @@ export const isValidFileSize = (file: File, maxSize: number): boolean => {
  */
 export const getScopeColor = (scope: '1' | '2' | '3'): string => {
   const colors = {
-    '1': '#1890ff', // blue
-    '2': '#52c41a', // green
-    '3': '#faad14', // orange
+    '1': '#0D47A1', // dark blue
+    '2': '#00838F', // cyan
+    '3': '#1976D2', // medium blue
   };
   return colors[scope];
 };
@@ -76,8 +76,8 @@ export const getScopeColor = (scope: '1' | '2' | '3'): string => {
  */
 export const getVerificationStatusColor = (status: string): string => {
   const colors: Record<string, string> = {
-    pending: '#faad14',
-    verified: '#52c41a',
+    pending: '#1976D2',
+    verified: '#0097A7',
     rejected: '#ff4d4f',
   };
   return colors[status] || '#d9d9d9';

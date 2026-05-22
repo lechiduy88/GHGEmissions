@@ -10,24 +10,36 @@ import {
   ResponsiveContainer,
 } from 'recharts';
 import { Empty } from 'antd';
-import type { TimeSeriesData } from '../../types';
+import { useTranslation } from 'react-i18next';
+import type { TimeSeriesData, DashboardSummary } from '../../types';
 
 interface TimeSeriesChartProps {
   data: TimeSeriesData[];
+  summary?: DashboardSummary | null;
 }
 
 const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({ data }) => {
+  const { t } = useTranslation();
+  
+  // Dynamic colors for scopes - Vibrant distinct colors
+  const getDynamicScopeColors = useMemo(() => {
+    return {
+      scope1: '#FF6B35', // Orange-red for combustion (Scope 1)
+      scope2: '#1976D2', // Blue for electricity (Scope 2)
+      scope3: '#26A69A', // Teal for indirect (Scope 3)
+    };
+  }, []);
   // Memoize chart data transformation for performance
   const chartData = useMemo(() => {
     if (!data || !Array.isArray(data) || data.length === 0) return [];
     
     return data.map(item => ({
       period: item.period,
-      'Phạm vi 1': item.scope1 / 1000,
-      'Phạm vi 2': item.scope2 / 1000,
-      'Phạm vi 3': item.scope3 / 1000,
+      [t('dashboard.scope1')]: item.scope1,
+      [t('dashboard.scope2')]: item.scope2,
+      [t('dashboard.scope3')]: item.scope3,
     }));
-  }, [data]);
+  }, [data, t]);
 
   // Handle empty or invalid data
   if (!data || !Array.isArray(data) || data.length === 0) {
@@ -41,10 +53,10 @@ const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({ data }) => {
           flexDirection: 'column'
         }}
         role="img"
-        aria-label="Không có dữ liệu biểu đồ"
+        aria-label={t('dashboard.timeSeriesChart')}
       >
         <Empty 
-          description="Không có dữ liệu phát thải trong khoảng thời gian này"
+          description={t('activities.noData')}
           image={Empty.PRESENTED_IMAGE_SIMPLE}
         />
       </div>
@@ -82,7 +94,7 @@ const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({ data }) => {
             >
               <span>{entry.name}:</span>
               <span style={{ fontWeight: 600 }}>
-                {entry.value.toFixed(2)} tCO₂eq
+                {entry.value.toFixed(2)} tCO₂e
               </span>
             </p>
           ))}
@@ -93,7 +105,7 @@ const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({ data }) => {
   };
 
   return (
-    <div style={{ width: '100%', height: '100%', minHeight: '300px' }} role="img" aria-label="Biểu đồ xu hướng phát thải theo thời gian">
+    <div style={{ width: '100%', height: '100%', minHeight: '300px' }} role="img" aria-label={t('dashboard.timeSeriesChart')}>
       <ResponsiveContainer width="100%" height="100%">
         <LineChart
           data={chartData}
@@ -109,7 +121,7 @@ const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({ data }) => {
           />
           <YAxis 
             label={{ 
-              value: 'tCO₂eq', 
+              value: 'tCO₂e', 
               angle: -90, 
               position: 'insideLeft',
               style: { fontSize: '12px', fill: '#595959' }
@@ -127,30 +139,30 @@ const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({ data }) => {
           />
           <Line 
             type="monotone" 
-            dataKey="Phạm vi 1" 
-            stroke="#cf1322" 
+            dataKey={t('dashboard.scope1')} 
+            stroke={getDynamicScopeColors.scope1} 
             strokeWidth={2.5}
             dot={{ r: 4, strokeWidth: 2, fill: '#fff' }}
             activeDot={{ r: 6, strokeWidth: 2 }}
-            name="Phạm vi 1"
+            name={t('dashboard.scope1')}
           />
           <Line 
             type="monotone" 
-            dataKey="Phạm vi 2" 
-            stroke="#faad14" 
+            dataKey={t('dashboard.scope2')} 
+            stroke={getDynamicScopeColors.scope2} 
             strokeWidth={2.5}
             dot={{ r: 4, strokeWidth: 2, fill: '#fff' }}
             activeDot={{ r: 6, strokeWidth: 2 }}
-            name="Phạm vi 2"
+            name={t('dashboard.scope2')}
           />
           <Line 
             type="monotone" 
-            dataKey="Phạm vi 3" 
-            stroke="#52c41a" 
+            dataKey={t('dashboard.scope3')} 
+            stroke={getDynamicScopeColors.scope3} 
             strokeWidth={2.5}
             dot={{ r: 4, strokeWidth: 2, fill: '#fff' }}
             activeDot={{ r: 6, strokeWidth: 2 }}
-            name="Phạm vi 3"
+            name={t('dashboard.scope3')}
           />
         </LineChart>
       </ResponsiveContainer>

@@ -4,33 +4,38 @@ using System.Security.Claims;
 using GHGEmissions.Core.DTOs;
 using GHGEmissions.Core.Entities;
 using GHGEmissions.Core.Interfaces;
+using GHGEmissions.Infrastructure.Data;
+using Mapster;
 
 namespace GHGEmissions.API.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
 [Authorize]
-public class ReportsController : ControllerBase
+public partial class ReportsController : ControllerBase
 {
     private readonly IReportRepository _reportRepository;
-    private readonly IExcelReportService _excelReportService;
-    private readonly IPdfReportService _pdfReportService;
+    private readonly IActivityRepository _activityRepository;
+    private readonly IEmissionCategoryRepository _categoryRepository;
+    private readonly ApplicationDbContext _context;
     private readonly ILogger<ReportsController> _logger;
 
     public ReportsController(
         IReportRepository reportRepository,
-        IExcelReportService excelReportService,
-        IPdfReportService pdfReportService,
+        IActivityRepository activityRepository,
+        IEmissionCategoryRepository categoryRepository,
+        ApplicationDbContext context,
         ILogger<ReportsController> logger)
     {
         _reportRepository = reportRepository;
-        _excelReportService = excelReportService;
-        _pdfReportService = pdfReportService;
+        _activityRepository = activityRepository;
+        _categoryRepository = categoryRepository;
+        _context = context;
         _logger = logger;
     }
 
     /// <summary>
-    /// Create a new report
+    /// Create a new report (placeholder - report generation services removed)
     /// </summary>
     [HttpPost]
     public async Task<ActionResult<ApiResponseDto<ReportDto>>> CreateReport(
@@ -39,70 +44,22 @@ public class ReportsController : ControllerBase
     {
         try
         {
+            await Task.CompletedTask;
             var userId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
-            // Generate the report file based on format
-            string filePath;
-            if (dto.Format.ToLower() == "excel")
-            {
-                filePath = await _excelReportService.GenerateReportAsync(dto.Period, dto.Scope, cancellationToken);
-            }
-            else if (dto.Format.ToLower() == "pdf")
-            {
-                filePath = await _pdfReportService.GenerateReportAsync(dto.Period, dto.Scope, cancellationToken);
-            }
-            else
-            {
-                return BadRequest(new ApiResponseDto<ReportDto>
-                {
-                    Success = false,
-                    Message = "Unsupported format. Supported formats: 'excel', 'pdf'."
-                });
-            }
-
-            // Save report metadata to database
-            var report = new Report
-            {
-                Title = dto.Title,
-                Period = dto.Period,
-                Scope = dto.Scope,
-                GeneratedBy = userId,
-                FilePath = filePath,
-                Format = dto.Format,
-                CreatedAt = DateTime.UtcNow
-            };
-
-            await _reportRepository.AddAsync(report, cancellationToken);
-
-            var reportDto = new ReportDto
-            {
-                ReportId = report.ReportId,
-                Title = report.Title,
-                Period = report.Period,
-                Scope = report.Scope,
-                GeneratedBy = report.GeneratedBy,
-                FilePath = report.FilePath,
-                Format = report.Format,
-                CreatedAt = report.CreatedAt
-            };
-
-            _logger.LogInformation("Report {ReportId} created by user {UserId}", report.ReportId, userId);
-
-            return Ok(new ApiResponseDto<ReportDto>
-            {
-                Success = true,
-                Message = "Report created successfully",
-                Data = reportDto
-            });
+            // TODO: Implement report generation when services are available
+            return BadRequest(ApiResponseDto<ReportDto>.ErrorResponse(
+                "Report generation temporarily unavailable",
+                new List<string> { "Report generation services are being updated" }
+            ));
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error creating report");
-            return StatusCode(500, new ApiResponseDto<ReportDto>
-            {
-                Success = false,
-                Message = "An error occurred while creating the report"
-            });
+            return StatusCode(500, ApiResponseDto<ReportDto>.ErrorResponse(
+                "An error occurred while creating the report",
+                new List<string> { ex.Message }
+            ));
         }
     }
 
@@ -117,18 +74,7 @@ public class ReportsController : ControllerBase
         {
             var reports = await _reportRepository.GetAllAsync(cancellationToken);
 
-            var reportDtos = reports.Select(r => new ReportDto
-            {
-                ReportId = r.ReportId,
-                Title = r.Title,
-                Period = r.Period,
-                Scope = r.Scope,
-                GeneratedBy = r.GeneratedBy,
-                GeneratorName = r.Generator?.UserName ?? "Unknown",
-                FilePath = r.FilePath,
-                Format = r.Format,
-                CreatedAt = r.CreatedAt
-            }).ToList();
+            var reportDtos = reports.Adapt<List<ReportDto>>();
 
             return Ok(new ApiResponseDto<IEnumerable<ReportDto>>
             {
@@ -168,18 +114,7 @@ public class ReportsController : ControllerBase
                 });
             }
 
-            var reportDto = new ReportDto
-            {
-                ReportId = report.ReportId,
-                Title = report.Title,
-                Period = report.Period,
-                Scope = report.Scope,
-                GeneratedBy = report.GeneratedBy,
-                GeneratorName = report.Generator?.UserName ?? "Unknown",
-                FilePath = report.FilePath,
-                Format = report.Format,
-                CreatedAt = report.CreatedAt
-            };
+            var reportDto = report.Adapt<ReportDto>();
 
             return Ok(new ApiResponseDto<ReportDto>
             {
@@ -212,12 +147,18 @@ public class ReportsController : ControllerBase
 
             if (report == null)
             {
-                return NotFound(new { message = "Report not found" });
+                return NotFound(ApiResponseDto<object>.ErrorResponse(
+                    "Không tìm thấy báo cáo",
+                    new List<string> { "Report not found" }
+                ));
             }
 
             if (!System.IO.File.Exists(report.FilePath))
             {
-                return NotFound(new { message = "Report file not found" });
+                return NotFound(ApiResponseDto<object>.ErrorResponse(
+                    "Không tìm thấy file báo cáo trên hệ thống",
+                    new List<string> { "Report file not found" }
+                ));
             }
 
             var fileBytes = await System.IO.File.ReadAllBytesAsync(report.FilePath, cancellationToken);
@@ -235,7 +176,10 @@ public class ReportsController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error downloading report {ReportId}", id);
-            return StatusCode(500, new { message = "An error occurred while downloading the report" });
+            return StatusCode(500, ApiResponseDto<object>.ErrorResponse(
+                "Đã xảy ra lỗi khi tải xuống báo cáo",
+                new List<string> { ex.Message }
+            ));
         }
     }
 }

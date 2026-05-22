@@ -1,16 +1,18 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { ConfigProvider } from 'antd';
+import { ConfigProvider, App as AntApp } from 'antd';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider } from './contexts/AuthContext';
-import ProtectedRoute from './components/ProtectedRoute';
+import { LanguageProvider } from './contexts/LanguageContext';
 import MainLayout from './components/Layout/MainLayout';
-import LoginPage from './pages/LoginPage';
+import LoginModal from './components/LoginModal';
 import DashboardPage from './pages/DashboardPage';
-import ScopesPage from './pages/ScopesPage';
-import ActivitiesPage from './pages/ActivitiesPage';
+import ScopesActivitiesPage from './pages/ScopesActivitiesPage';
+import ERPSyncPage from './pages/ERPSyncPage';
 import VerificationPage from './pages/VerificationPage';
 import ReportsPage from './pages/ReportsPage';
+import UsersPage from './pages/UsersPage';
+import EmissionSourcesPage from './pages/EmissionSourcesPage';
 import './App.css';
 
 // Configure React Query client with default options
@@ -30,39 +32,72 @@ const queryClient = new QueryClient({
 });
 
 const App: React.FC = () => {
+  const [showLoginModal, setShowLoginModal] = useState(false);
+
+  useEffect(() => {
+    // Listen for 401 unauthorized events
+    const handleUnauthorized = () => {
+      setShowLoginModal(true);
+    };
+
+    // Listen for logout events
+    const handleLogout = () => {
+      setShowLoginModal(false);
+    };
+
+    window.addEventListener('auth:unauthorized', handleUnauthorized);
+    window.addEventListener('auth:logout', handleLogout);
+
+    return () => {
+      window.removeEventListener('auth:unauthorized', handleUnauthorized);
+      window.removeEventListener('auth:logout', handleLogout);
+    };
+  }, []);
+
+  const handleLoginSuccess = () => {
+    setShowLoginModal(false);
+    // Reload the page to refresh all data with new token
+    window.location.reload();
+  };
+
   return (
     <QueryClientProvider client={queryClient}>
-      <ConfigProvider
-        theme={{
-          token: {
-            colorPrimary: '#52c41a',
-            borderRadius: 6,
-          },
-        }}
-      >
-        <AuthProvider>
-          <BrowserRouter>
-            <Routes>
-              <Route path="/login" element={<LoginPage />} />
-              <Route
-                path="/"
-                element={
-                  <ProtectedRoute>
-                    <MainLayout />
-                  </ProtectedRoute>
-                }
-              >
-                <Route index element={<Navigate to="/dashboard" replace />} />
-                <Route path="dashboard" element={<DashboardPage />} />
-                <Route path="scopes" element={<ScopesPage />} />
-                <Route path="activities" element={<ActivitiesPage />} />
-                <Route path="verification" element={<VerificationPage />} />
-                <Route path="reports" element={<ReportsPage />} />
-              </Route>
-            </Routes>
-          </BrowserRouter>
-        </AuthProvider>
-      </ConfigProvider>
+      <LanguageProvider>
+        <ConfigProvider
+          theme={{
+            token: {
+              colorPrimary: '#1976D2',
+              borderRadius: 6,
+            },
+          }}
+        >
+          <AntApp>
+            <AuthProvider>
+              <BrowserRouter>
+                <Routes>
+                  <Route path="/" element={<MainLayout />}>
+                    <Route index element={<Navigate to="/dashboard" replace />} />
+                    <Route path="dashboard" element={<DashboardPage />} />
+                    <Route path="scopes-activities" element={<ScopesActivitiesPage />} />
+                    <Route path="emission-sources" element={<EmissionSourcesPage />} />
+                    <Route path="erp-sync" element={<ERPSyncPage />} />
+                    <Route path="verification" element={<VerificationPage />} />
+                    <Route path="reports" element={<ReportsPage />} />
+                    <Route path="users" element={<UsersPage />} />
+                  </Route>
+                </Routes>
+              </BrowserRouter>
+              
+              {/* Global login modal for expired sessions */}
+              <LoginModal
+                open={showLoginModal}
+                onSuccess={handleLoginSuccess}
+                onCancel={() => setShowLoginModal(false)}
+              />
+            </AuthProvider>
+          </AntApp>
+        </ConfigProvider>
+      </LanguageProvider>
     </QueryClientProvider>
   );
 };

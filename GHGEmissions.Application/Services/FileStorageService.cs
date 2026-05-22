@@ -36,46 +36,26 @@ public class FileStorageService : IFileStorageService
     }
 
     /// <summary>
-    /// Save a file to storage
+    /// Save a file to storage - DISABLED: Files are processed in memory only, not saved to disk
     /// </summary>
     public async Task<string> SaveFileAsync(IFormFile file, int activityId)
     {
         try
         {
-            // Create activity-specific subdirectory
-            var activityPath = Path.Combine(_uploadPath, $"activity_{activityId}");
-            if (!Directory.Exists(activityPath))
-            {
-                Directory.CreateDirectory(activityPath);
-            }
-
-            // Generate unique filename to avoid conflicts
+            _logger.LogInformation("File upload received but not saved to disk (memory-only processing): {FileName}", file.FileName);
+            
+            // Return a virtual path (file is not actually saved)
+            // This allows the system to continue working without breaking existing code
             var fileExtension = Path.GetExtension(file.FileName);
-            var uniqueFileName = $"{Guid.NewGuid()}{fileExtension}";
-            var filePath = Path.Combine(activityPath, uniqueFileName);
-
-            // Check if file is an image that should be compressed
-            if (IsImageFile(fileExtension))
-            {
-                await SaveCompressedImageAsync(file, filePath, fileExtension);
-            }
-            else
-            {
-                // Save non-image files directly
-                using (var stream = new FileStream(filePath, FileMode.Create))
-                {
-                    await file.CopyToAsync(stream);
-                }
-            }
-
-            _logger.LogInformation("File saved successfully: {FilePath}", filePath);
-
-            // Return relative path for database storage
-            return Path.Combine("uploads", $"activity_{activityId}", uniqueFileName);
+            var virtualFileName = $"{Guid.NewGuid()}{fileExtension}";
+            var virtualPath = Path.Combine("uploads", $"activity_{activityId}", virtualFileName);
+            
+            // Note: File is NOT saved to disk, only processed in memory
+            return await Task.FromResult(virtualPath);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error saving file {FileName}", file.FileName);
+            _logger.LogError(ex, "Error processing file {FileName}", file.FileName);
             throw;
         }
     }
@@ -107,23 +87,16 @@ public class FileStorageService : IFileStorageService
     }
 
     /// <summary>
-    /// Get file stream for download
+    /// Get file stream for download - DISABLED: Files are not saved to disk
     /// </summary>
     public async Task<(Stream stream, string contentType)> GetFileAsync(string filePath)
     {
         try
         {
-            var fullPath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", filePath);
+            _logger.LogWarning("File download requested but files are not saved to disk: {FilePath}", filePath);
             
-            if (!File.Exists(fullPath))
-            {
-                throw new FileNotFoundException($"File not found: {filePath}");
-            }
-
-            var stream = new FileStream(fullPath, FileMode.Open, FileAccess.Read);
-            var contentType = GetContentType(filePath);
-
-            return await Task.FromResult((stream, contentType));
+            // Return empty stream since files are not saved
+            throw new FileNotFoundException($"File storage is disabled. Files are processed in memory only and not saved to disk.");
         }
         catch (Exception ex)
         {

@@ -13,6 +13,8 @@ bld/
 [Oo]bj/
 [Ll]og/
 [Ll]ogs/
+[Pp]ublish/
+publish/
 
 # Visual Studio cache/options
 .vs/
@@ -60,6 +62,19 @@ ghg-emissions-frontend/dist/
 ghg-emissions-frontend/.env.local
 ghg-emissions-frontend/.env.*.local
 
+# Configuration files with secrets (use templates instead)
+**/appsettings.json
+**/appsettings.Development.json
+**/appsettings.Staging.json
+**/appsettings.Production.json
+**/.env
+**/.env.local
+**/.env.*.local
+
+# Keep template files
+!**/appsettings.template.json
+!**/.env.example
+
 # IDE
 .idea/
 *.iml
@@ -79,5 +94,4 @@ Reports/
 !DATABASE_REBUILD_COMPLETED.md
 !rebuild-database-complete.ps1
 !insert-missing-data.sql
-!insert-sample-data.sql
 !check-all-data.ps1

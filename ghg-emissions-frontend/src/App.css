@@ -5,7 +5,7 @@
 }
 
 .app-header {
-  background: linear-gradient(135deg, #1890ff 0%, #096dd9 100%);
+  background: linear-gradient(135deg, #1976D2 0%, #0D47A1 100%);
   color: white;
   padding: 2rem;
   text-align: center;
@@ -37,7 +37,7 @@
 }
 
 .welcome-message h2 {
-  color: #1890ff;
+  color: #1976D2;
   margin-bottom: 1rem;
 }
 
@@ -78,17 +78,17 @@
 }
 
 .scope-1 {
-  background: linear-gradient(135deg, #1890ff 0%, #40a9ff 100%);
+  background: linear-gradient(135deg, #0D47A1 0%, #1565C0 100%);
   color: white;
 }
 
 .scope-2 {
-  background: linear-gradient(135deg, #52c41a 0%, #73d13d 100%);
+  background: linear-gradient(135deg, #00838F 0%, #00ACC1 100%);
   color: white;
 }
 
 .scope-3 {
-  background: linear-gradient(135deg, #faad14 0%, #ffc53d 100%);
+  background: linear-gradient(135deg, #1976D2 0%, #42A5F5 100%);
   color: white;
 }
 

@@ -1,33 +1,28 @@
 // API configuration constants
 
-export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api';
+export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
 
 export const API_ENDPOINTS = {
   // Authentication
   AUTH: {
-    LOGIN: '/auth/login',
+    LOGIN: '/auth/login', // Using proper authentication
     REGISTER: '/auth/register',
     REFRESH: '/auth/refresh',
   },
   
-  // Scopes and Categories
-  SCOPES: '/scopes',
-  CATEGORIES: '/categories',
+  // Emission Categories (replaces EmissionSources)
+  EMISSION_CATEGORIES: '/emissioncategories',
   
-  // Emission Sources and Fuels
-  EMISSION_SOURCES: '/emission-sources',
+  // Fuels
   FUELS: '/fuels',
+  
+  // Locations
+  LOCATIONS: '/locations',
   
   // Activities
   ACTIVITIES: '/activities',
   ACTIVITIES_SUMMARY: '/activities/summary',
   ACTIVITIES_EXPORT: '/activities/export',
-  
-  // Attachments
-  ATTACHMENTS: '/attachments',
-  
-  // Verifications
-  VERIFICATIONS: '/verifications',
   
   // Dashboard
   DASHBOARD: {
@@ -48,6 +43,9 @@ export const API_ENDPOINTS = {
   
   // Units
   UNITS: '/units',
+  
+  // Users
+  USERS: '/users',
 } as const;
 
 export const HTTP_STATUS = {

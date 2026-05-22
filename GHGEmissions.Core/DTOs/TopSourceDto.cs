@@ -7,7 +7,7 @@ public class TopSourceDto
     [JsonPropertyName("sourceName")]
     public string SourceName { get; set; } = string.Empty;
     
-    [JsonPropertyName("co2eq")]
+    [JsonPropertyName("CO2e")]
     public decimal CO2eq { get; set; }
     
     [JsonPropertyName("percentage")]

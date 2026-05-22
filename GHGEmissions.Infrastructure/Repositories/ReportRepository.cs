@@ -20,9 +20,9 @@ public class ReportRepository : Repository<Report>, IReportRepository
     public async Task<IEnumerable<Report>> GetByPeriodAsync(string period, CancellationToken cancellationToken = default)
     {
         return await _dbSet
-            .Include(r => r.Generator)
+            .Include(r => r.GeneratedByNavigation)
             .Where(r => r.Period == period)
-            .OrderByDescending(r => r.CreatedAt)
+            .OrderByDescending(r => r.ReportId)
             .ToListAsync(cancellationToken);
     }
 
@@ -32,9 +32,9 @@ public class ReportRepository : Repository<Report>, IReportRepository
     public async Task<IEnumerable<Report>> GetByScopeAsync(string scope, CancellationToken cancellationToken = default)
     {
         return await _dbSet
-            .Include(r => r.Generator)
+            .Include(r => r.GeneratedByNavigation)
             .Where(r => r.Scope == scope)
-            .OrderByDescending(r => r.CreatedAt)
+            .OrderByDescending(r => r.ReportId)
             .ToListAsync(cancellationToken);
     }
 
@@ -45,7 +45,7 @@ public class ReportRepository : Repository<Report>, IReportRepository
     {
         return await _dbSet
             .Where(r => r.GeneratedBy == userId)
-            .OrderByDescending(r => r.CreatedAt)
+            .OrderByDescending(r => r.ReportId)
             .ToListAsync(cancellationToken);
     }
 
@@ -55,9 +55,9 @@ public class ReportRepository : Repository<Report>, IReportRepository
     public async Task<IEnumerable<Report>> GetByFormatAsync(string format, CancellationToken cancellationToken = default)
     {
         return await _dbSet
-            .Include(r => r.Generator)
+            .Include(r => r.GeneratedByNavigation)
             .Where(r => r.Format == format)
-            .OrderByDescending(r => r.CreatedAt)
+            .OrderByDescending(r => r.ReportId)
             .ToListAsync(cancellationToken);
     }
 }

@@ -17,7 +17,8 @@ namespace GHGEmissions.Infrastructure.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "9.0.0")
+                .UseCollation("Vietnamese_CI_AS")
+                .HasAnnotation("ProductVersion", "9.0.1")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -29,6 +30,20 @@ namespace GHGEmissions.Infrastructure.Migrations
                         .HasColumnType("int");
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ActivityId"));
+
+                    b.Property<string>("AttachmentsJson")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<decimal?>("CO2eq")
+                        .HasColumnType("decimal(18, 6)")
+                        .HasColumnName("CO2eq");
+
+                    b.Property<string>("CalculationMethod")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("CategoryId")
+                        .HasColumnType("int");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
@@ -47,53 +62,50 @@ namespace GHGEmissions.Infrastructure.Migrations
                     b.Property<int>("FuelId")
                         .HasColumnType("int");
 
-                    b.Property<string>("InputMode")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
-
-                    b.Property<bool>("IsYearlyTotal")
-                        .HasColumnType("bit");
-
-                    b.Property<DateTime>("Period")
-                        .HasColumnType("datetime2");
-
-                    b.Property<decimal>("Quantity")
-                        .HasColumnType("decimal(18,4)");
-
-                    b.Property<int>("SourceId")
+                    b.Property<int?>("LocationId")
                         .HasColumnType("int");
 
-                    b.Property<string>("Unit")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)");
+                    b.Property<int>("Month")
+                        .HasColumnType("int");
 
-                    b.Property<DateTime>("UpdatedAt")
+                    b.Property<decimal>("Quantity")
+                        .HasColumnType("decimal(18, 4)");
+
+                    b.Property<string>("SourceName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("datetime2");
+
+                    b.Property<int?>("UpdatedBy")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("int");
 
                     b.HasKey("ActivityId");
 
-                    b.HasIndex("CreatedBy");
+                    b.HasIndex("UpdatedBy");
 
-                    b.HasIndex("DataSourceId");
+                    b.HasIndex(new[] { "CO2eq" }, "IX_Activities_CO2eq");
 
-                    b.HasIndex("FuelId");
+                    b.HasIndex(new[] { "CategoryId" }, "IX_Activities_CategoryId");
 
-                    b.HasIndex("Period");
+                    b.HasIndex(new[] { "CategoryId", "FuelId" }, "IX_Activities_CategoryId_FuelId");
 
-                    b.HasIndex("SourceId");
+                    b.HasIndex(new[] { "CreatedBy" }, "IX_Activities_CreatedBy");
 
-                    b.HasIndex("Period", "FuelId");
+                    b.HasIndex(new[] { "DataSourceId" }, "IX_Activities_DataSourceId");
 
-                    b.HasIndex("Period", "SourceId");
+                    b.HasIndex(new[] { "FuelId" }, "IX_Activities_FuelId");
 
-                    b.HasIndex("SourceId", "FuelId");
+                    b.HasIndex(new[] { "LocationId" }, "IX_Activities_LocationId");
 
-                    b.ToTable("Activities", t =>
-                        {
-                            t.HasCheckConstraint("CK_Activity_Quantity_Positive", "[Quantity] > 0");
-                        });
+                    b.HasIndex(new[] { "Year", "Month" }, "IX_Activities_Year_Month");
+
+                    b.ToTable("Activities");
                 });
 
             modelBuilder.Entity("GHGEmissions.Core.Entities.Attachment", b =>
@@ -109,21 +121,16 @@ namespace GHGEmissions.Infrastructure.Migrations
 
                     b.Property<string>("FileName")
                         .IsRequired()
-                        .HasMaxLength(300)
-                        .HasColumnType("nvarchar(300)");
-
-                    b.Property<string>("FilePath")
-                        .IsRequired()
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<string>("FilePath")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
                     b.Property<long>("FileSize")
                         .HasColumnType("bigint");
-
-                    b.Property<string>("FileType")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)");
 
                     b.Property<DateTime>("UploadedAt")
                         .HasColumnType("datetime2");
@@ -133,14 +140,13 @@ namespace GHGEmissions.Infrastructure.Migrations
 
                     b.HasKey("AttachmentId");
 
-                    b.HasIndex("ActivityId");
+                    b.HasIndex(new[] { "ActivityId" }, "IX_Attachments_ActivityId");
 
-                    b.HasIndex("UploadedBy");
+                    b.HasIndex(new[] { "UploadedAt" }, "IX_Attachments_UploadedAt");
 
-                    b.ToTable("Attachments", t =>
-                        {
-                            t.HasCheckConstraint("CK_Attachment_FileSize_Positive", "[FileSize] > 0");
-                        });
+                    b.HasIndex(new[] { "UploadedBy" }, "IX_Attachments_UploadedBy");
+
+                    b.ToTable("Attachments");
                 });
 
             modelBuilder.Entity("GHGEmissions.Core.Entities.AuditLog", b =>
@@ -162,11 +168,10 @@ namespace GHGEmissions.Infrastructure.Migrations
                     b.Property<string>("ChangesBefore")
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<int>("RecordId")
+                    b.Property<int?>("RecordId")
                         .HasColumnType("int");
 
                     b.Property<string>("TableAffected")
-                        .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
@@ -178,180 +183,15 @@ namespace GHGEmissions.Infrastructure.Migrations
 
                     b.HasKey("LogId");
 
-                    b.HasIndex("TableAffected");
+                    b.HasIndex(new[] { "TableAffected" }, "IX_AuditLogs_TableAffected");
 
-                    b.HasIndex("Timestamp");
+                    b.HasIndex(new[] { "TableAffected", "RecordId" }, "IX_AuditLogs_TableAffected_RecordId");
 
-                    b.HasIndex("UserId");
+                    b.HasIndex(new[] { "Timestamp" }, "IX_AuditLogs_Timestamp");
 
-                    b.HasIndex("TableAffected", "RecordId");
+                    b.HasIndex(new[] { "UserId" }, "IX_AuditLogs_UserId");
 
                     b.ToTable("AuditLogs");
-                });
-
-            modelBuilder.Entity("GHGEmissions.Core.Entities.Category", b =>
-                {
-                    b.Property<int>("CategoryId")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("CategoryId"));
-
-                    b.Property<string>("CategoryName")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2");
-
-                    b.Property<string>("Description")
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)");
-
-                    b.Property<int>("DisplayOrder")
-                        .HasColumnType("int");
-
-                    b.Property<string>("Icon")
-                        .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)");
-
-                    b.Property<bool>("IsActive")
-                        .HasColumnType("bit");
-
-                    b.Property<int>("ScopeId")
-                        .HasColumnType("int");
-
-                    b.Property<DateTime>("UpdatedAt")
-                        .HasColumnType("datetime2");
-
-                    b.HasKey("CategoryId");
-
-                    b.HasIndex("ScopeId");
-
-                    b.ToTable("Categories");
-
-                    b.HasData(
-                        new
-                        {
-                            CategoryId = 1,
-                            CategoryName = "Đốt cháy cố định",
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Phát thải từ đốt cháy nhiên liệu tại nguồn cố định (lò hơi, máy phát điện, lò nung)",
-                            DisplayOrder = 1,
-                            Icon = "fire",
-                            IsActive = true,
-                            ScopeId = 1,
-                            UpdatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc)
-                        },
-                        new
-                        {
-                            CategoryId = 2,
-                            CategoryName = "Đốt cháy di động",
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Phát thải từ phương tiện vận tải do tổ chức sở hữu hoặc kiểm soát (xe ô tô, xe máy, xe nâng)",
-                            DisplayOrder = 2,
-                            Icon = "car",
-                            IsActive = true,
-                            ScopeId = 1,
-                            UpdatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc)
-                        },
-                        new
-                        {
-                            CategoryId = 3,
-                            CategoryName = "Phát thải rò rỉ",
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Phát thải từ môi chất lạnh, khí công nghiệp, nước thải, hệ thống PCCC",
-                            DisplayOrder = 3,
-                            Icon = "cloud",
-                            IsActive = true,
-                            ScopeId = 1,
-                            UpdatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc)
-                        },
-                        new
-                        {
-                            CategoryId = 4,
-                            CategoryName = "Điện",
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Phát thải gián tiếp từ điện năng tiêu thụ mua từ bên ngoài",
-                            DisplayOrder = 1,
-                            Icon = "bolt",
-                            IsActive = true,
-                            ScopeId = 2,
-                            UpdatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc)
-                        },
-                        new
-                        {
-                            CategoryId = 5,
-                            CategoryName = "Hơi",
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Phát thải từ hơi nước mua từ bên ngoài (tính theo entanpi và hiệu suất)",
-                            DisplayOrder = 2,
-                            Icon = "experiment",
-                            IsActive = true,
-                            ScopeId = 2,
-                            UpdatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc)
-                        },
-                        new
-                        {
-                            CategoryId = 6,
-                            CategoryName = "Nhiệt",
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Phát thải từ nhiệt năng mua từ bên ngoài (chỉ cần tương nhiệt)",
-                            DisplayOrder = 3,
-                            Icon = "heat-map",
-                            IsActive = true,
-                            ScopeId = 2,
-                            UpdatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc)
-                        },
-                        new
-                        {
-                            CategoryId = 7,
-                            CategoryName = "Dịch vụ vận tải",
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Phát thải từ vận chuyển hàng hóa và dịch vụ mua vào",
-                            DisplayOrder = 1,
-                            Icon = "truck",
-                            IsActive = true,
-                            ScopeId = 3,
-                            UpdatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc)
-                        },
-                        new
-                        {
-                            CategoryId = 8,
-                            CategoryName = "Sử dụng sản phẩm bên ngoài",
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Phát thải từ sản xuất nhiên liệu và năng lượng mua vào",
-                            DisplayOrder = 2,
-                            Icon = "shopping",
-                            IsActive = true,
-                            ScopeId = 3,
-                            UpdatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc)
-                        },
-                        new
-                        {
-                            CategoryId = 9,
-                            CategoryName = "Sử dụng sản phẩm của tổ chức",
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Phát thải từ vận chuyển và phân phối sản phẩm của tổ chức",
-                            DisplayOrder = 3,
-                            Icon = "box",
-                            IsActive = true,
-                            ScopeId = 3,
-                            UpdatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc)
-                        },
-                        new
-                        {
-                            CategoryId = 10,
-                            CategoryName = "Các nguồn khác",
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Phát thải từ xử lý chất thải và các hoạt động gián tiếp khác",
-                            DisplayOrder = 4,
-                            Icon = "more",
-                            IsActive = true,
-                            ScopeId = 3,
-                            UpdatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc)
-                        });
                 });
 
             modelBuilder.Entity("GHGEmissions.Core.Entities.DataSource", b =>
@@ -362,15 +202,9 @@ namespace GHGEmissions.Infrastructure.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("DataSourceId"));
 
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2");
-
                     b.Property<string>("Description")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
-
-                    b.Property<bool>("IsActive")
-                        .HasColumnType("bit");
 
                     b.Property<string>("ReliabilityLevel")
                         .IsRequired()
@@ -385,366 +219,37 @@ namespace GHGEmissions.Infrastructure.Migrations
                     b.HasKey("DataSourceId");
 
                     b.ToTable("DataSources");
-
-                    b.HasData(
-                        new
-                        {
-                            DataSourceId = 1,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Dữ liệu từ hệ thống đo đạc liên tục tự động (CEMS - Continuous Emission Monitoring System)",
-                            IsActive = true,
-                            ReliabilityLevel = "high",
-                            SourceName = "Đo liên tục"
-                        },
-                        new
-                        {
-                            DataSourceId = 2,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Dữ liệu từ hóa đơn mua nhiên liệu, điện, hơi từ nhà cung cấp",
-                            IsActive = true,
-                            ReliabilityLevel = "high",
-                            SourceName = "Hóa đơn"
-                        },
-                        new
-                        {
-                            DataSourceId = 3,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Dữ liệu từ báo cáo thống kê định kỳ, sổ sách ghi chép",
-                            IsActive = true,
-                            ReliabilityLevel = "medium",
-                            SourceName = "Thống kê"
-                        },
-                        new
-                        {
-                            DataSourceId = 4,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Dữ liệu ước tính dựa trên công suất, thời gian vận hành hoặc các phương pháp tính toán",
-                            IsActive = true,
-                            ReliabilityLevel = "low",
-                            SourceName = "Ước tính"
-                        },
-                        new
-                        {
-                            DataSourceId = 5,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Dữ liệu phát thải được cung cấp trực tiếp từ nhà cung cấp sản phẩm/dịch vụ",
-                            IsActive = true,
-                            ReliabilityLevel = "medium",
-                            SourceName = "Từ nhà cung cấp"
-                        });
                 });
 
-            modelBuilder.Entity("GHGEmissions.Core.Entities.Emission", b =>
+            modelBuilder.Entity("GHGEmissions.Core.Entities.EmissionCategory", b =>
                 {
-                    b.Property<int>("EmissionId")
+                    b.Property<int>("CategoryId")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("EmissionId"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("CategoryId"));
 
-                    b.Property<int>("ActivityId")
-                        .HasColumnType("int");
-
-                    b.Property<decimal>("CO2eq")
-                        .HasColumnType("decimal(18,2)");
-
-                    b.Property<string>("CalculationMethod")
+                    b.Property<string>("CategoryName")
+                        .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2");
-
-                    b.Property<string>("Scope")
-                        .IsRequired()
-                        .HasMaxLength(10)
-                        .HasColumnType("nvarchar(10)");
-
-                    b.Property<int?>("VerifiedBy")
-                        .HasColumnType("int");
-
-                    b.HasKey("EmissionId");
-
-                    b.HasIndex("ActivityId");
-
-                    b.HasIndex("Scope");
-
-                    b.HasIndex("VerifiedBy");
-
-                    b.HasIndex("Scope", "ActivityId");
-
-                    b.ToTable("Emissions", t =>
-                        {
-                            t.HasCheckConstraint("CK_Emission_CO2eq_NonNegative", "[CO2eq] >= 0");
-
-                            t.HasCheckConstraint("CK_Emission_Scope_Valid", "[Scope] IN ('1', '2', '3')");
-                        });
-                });
-
-            modelBuilder.Entity("GHGEmissions.Core.Entities.EmissionSource", b =>
-                {
-                    b.Property<int>("SourceId")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("SourceId"));
-
-                    b.Property<int>("CategoryId")
-                        .HasColumnType("int");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2");
 
                     b.Property<string>("Description")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
-                    b.Property<bool>("IsActive")
-                        .HasColumnType("bit");
+                    b.Property<string>("Icon")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
 
-                    b.Property<string>("Scope")
+                    b.Property<string>("ScopeName")
                         .IsRequired()
-                        .HasMaxLength(10)
-                        .HasColumnType("nvarchar(10)");
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
 
-                    b.Property<string>("SourceName")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
+                    b.HasKey("CategoryId");
 
-                    b.Property<DateTime>("UpdatedAt")
-                        .HasColumnType("datetime2");
-
-                    b.HasKey("SourceId");
-
-                    b.HasIndex("CategoryId");
-
-                    b.ToTable("EmissionSources", t =>
-                        {
-                            t.HasCheckConstraint("CK_EmissionSource_Scope_Valid", "[Scope] IN ('1', '2', '3')");
-                        });
-
-                    b.HasData(
-                        new
-                        {
-                            SourceId = 1,
-                            CategoryId = 1,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Lò hơi công nghiệp đốt nhiên liệu",
-                            IsActive = true,
-                            Scope = "1",
-                            SourceName = "Lò hơi",
-                            UpdatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc)
-                        },
-                        new
-                        {
-                            SourceId = 2,
-                            CategoryId = 1,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Máy phát điện dự phòng",
-                            IsActive = true,
-                            Scope = "1",
-                            SourceName = "Máy phát điện",
-                            UpdatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc)
-                        },
-                        new
-                        {
-                            SourceId = 3,
-                            CategoryId = 1,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Lò nung sản xuất",
-                            IsActive = true,
-                            Scope = "1",
-                            SourceName = "Lò nung",
-                            UpdatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc)
-                        },
-                        new
-                        {
-                            SourceId = 4,
-                            CategoryId = 2,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Xe ô tô do công ty sở hữu",
-                            IsActive = true,
-                            Scope = "1",
-                            SourceName = "Xe ô tô công ty",
-                            UpdatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc)
-                        },
-                        new
-                        {
-                            SourceId = 5,
-                            CategoryId = 2,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Xe tải vận chuyển hàng hóa",
-                            IsActive = true,
-                            Scope = "1",
-                            SourceName = "Xe tải công ty",
-                            UpdatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc)
-                        },
-                        new
-                        {
-                            SourceId = 6,
-                            CategoryId = 2,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Xe máy của công ty",
-                            IsActive = true,
-                            Scope = "1",
-                            SourceName = "Xe máy công ty",
-                            UpdatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc)
-                        },
-                        new
-                        {
-                            SourceId = 7,
-                            CategoryId = 2,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Xe nâng trong kho",
-                            IsActive = true,
-                            Scope = "1",
-                            SourceName = "Xe nâng",
-                            UpdatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc)
-                        },
-                        new
-                        {
-                            SourceId = 8,
-                            CategoryId = 3,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Rò rỉ môi chất lạnh từ điều hòa",
-                            IsActive = true,
-                            Scope = "1",
-                            SourceName = "Hệ thống điều hòa",
-                            UpdatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc)
-                        },
-                        new
-                        {
-                            SourceId = 9,
-                            CategoryId = 3,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Rò rỉ từ hệ thống phòng cháy chữa cháy",
-                            IsActive = true,
-                            Scope = "1",
-                            SourceName = "Hệ thống PCCC",
-                            UpdatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc)
-                        },
-                        new
-                        {
-                            SourceId = 10,
-                            CategoryId = 4,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Tiêu thụ điện năng văn phòng",
-                            IsActive = true,
-                            Scope = "2",
-                            SourceName = "Điện văn phòng",
-                            UpdatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc)
-                        },
-                        new
-                        {
-                            SourceId = 11,
-                            CategoryId = 4,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Tiêu thụ điện năng nhà máy sản xuất",
-                            IsActive = true,
-                            Scope = "2",
-                            SourceName = "Điện nhà máy",
-                            UpdatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc)
-                        },
-                        new
-                        {
-                            SourceId = 12,
-                            CategoryId = 4,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Tiêu thụ điện năng kho bãi",
-                            IsActive = true,
-                            Scope = "2",
-                            SourceName = "Điện kho bãi",
-                            UpdatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc)
-                        },
-                        new
-                        {
-                            SourceId = 13,
-                            CategoryId = 5,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Hơi nước mua từ bên ngoài cho sản xuất",
-                            IsActive = true,
-                            Scope = "2",
-                            SourceName = "Hơi sản xuất",
-                            UpdatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc)
-                        },
-                        new
-                        {
-                            SourceId = 14,
-                            CategoryId = 6,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Nhiệt năng mua từ bên ngoài",
-                            IsActive = true,
-                            Scope = "2",
-                            SourceName = "Nhiệt sản xuất",
-                            UpdatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc)
-                        },
-                        new
-                        {
-                            SourceId = 15,
-                            CategoryId = 7,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Thuê xe vận chuyển hàng hóa",
-                            IsActive = true,
-                            Scope = "3",
-                            SourceName = "Vận chuyển hàng hóa thuê ngoài",
-                            UpdatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc)
-                        },
-                        new
-                        {
-                            SourceId = 16,
-                            CategoryId = 7,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Đi lại công tác của nhân viên",
-                            IsActive = true,
-                            Scope = "3",
-                            SourceName = "Đi lại công tác",
-                            UpdatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc)
-                        },
-                        new
-                        {
-                            SourceId = 17,
-                            CategoryId = 8,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Phát thải từ sản xuất nguyên vật liệu mua vào",
-                            IsActive = true,
-                            Scope = "3",
-                            SourceName = "Nguyên vật liệu",
-                            UpdatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc)
-                        },
-                        new
-                        {
-                            SourceId = 18,
-                            CategoryId = 9,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Phát thải từ sử dụng sản phẩm của công ty",
-                            IsActive = true,
-                            Scope = "3",
-                            SourceName = "Sử dụng sản phẩm",
-                            UpdatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc)
-                        },
-                        new
-                        {
-                            SourceId = 19,
-                            CategoryId = 10,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Phát thải từ xử lý chất thải",
-                            IsActive = true,
-                            Scope = "3",
-                            SourceName = "Xử lý chất thải",
-                            UpdatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc)
-                        },
-                        new
-                        {
-                            SourceId = 20,
-                            CategoryId = 10,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Đi lại hàng ngày của nhân viên",
-                            IsActive = true,
-                            Scope = "3",
-                            SourceName = "Đi lại nhân viên",
-                            UpdatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc)
-                        });
+                    b.ToTable("EmissionCategories", (string)null);
                 });
 
             modelBuilder.Entity("GHGEmissions.Core.Entities.Fuel", b =>
@@ -755,22 +260,13 @@ namespace GHGEmissions.Infrastructure.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("FuelId"));
 
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2");
-
-                    b.Property<DateTime>("EffectiveDate")
-                        .HasColumnType("datetime2");
-
                     b.Property<decimal>("EmissionFactor")
-                        .HasColumnType("decimal(18,6)");
+                        .HasColumnType("decimal(18, 6)");
 
                     b.Property<string>("FuelName")
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
-
-                    b.Property<bool>("IsActive")
-                        .HasColumnType("bit");
 
                     b.Property<string>("SourceReference")
                         .HasMaxLength(500)
@@ -781,215 +277,48 @@ namespace GHGEmissions.Infrastructure.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
 
-                    b.Property<DateTime>("UpdatedAt")
-                        .HasColumnType("datetime2");
-
-                    b.Property<int>("Version")
-                        .HasColumnType("int");
-
                     b.HasKey("FuelId");
 
-                    b.ToTable("Fuels", t =>
-                        {
-                            t.HasCheckConstraint("CK_Fuel_EmissionFactor_Positive", "[EmissionFactor] > 0");
-                        });
+                    b.ToTable("Fuels");
+                });
 
-                    b.HasData(
-                        new
-                        {
-                            FuelId = 1,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            EffectiveDate = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            EmissionFactor = 2419.00m,
-                            FuelName = "Than",
-                            IsActive = true,
-                            SourceReference = "IPCC 2006 Guidelines - Bituminous Coal",
-                            Unit = "tấn",
-                            UpdatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1
-                        },
-                        new
-                        {
-                            FuelId = 2,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            EffectiveDate = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            EmissionFactor = 3.15m,
-                            FuelName = "Dầu FO",
-                            IsActive = true,
-                            SourceReference = "GHG Protocol - Residual Fuel Oil",
-                            Unit = "lít",
-                            UpdatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1
-                        },
-                        new
-                        {
-                            FuelId = 3,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            EffectiveDate = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            EmissionFactor = 2.68m,
-                            FuelName = "Dầu DO",
-                            IsActive = true,
-                            SourceReference = "GHG Protocol - Distillate Fuel Oil",
-                            Unit = "lít",
-                            UpdatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1
-                        },
-                        new
-                        {
-                            FuelId = 4,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            EffectiveDate = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            EmissionFactor = 2.03m,
-                            FuelName = "Khí tự nhiên",
-                            IsActive = true,
-                            SourceReference = "IPCC 2006 Guidelines - Natural Gas",
-                            Unit = "m³",
-                            UpdatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1
-                        },
-                        new
-                        {
-                            FuelId = 5,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            EffectiveDate = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            EmissionFactor = 3.00m,
-                            FuelName = "LPG - Cố định",
-                            IsActive = true,
-                            SourceReference = "GHG Protocol - Liquefied Petroleum Gas",
-                            Unit = "kg",
-                            UpdatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1
-                        },
-                        new
-                        {
-                            FuelId = 6,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            EffectiveDate = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            EmissionFactor = 0.01m,
-                            FuelName = "Biomass",
-                            IsActive = true,
-                            SourceReference = "GHG Protocol - Biogenic CO2 (carbon neutral)",
-                            Unit = "kg",
-                            UpdatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1
-                        },
-                        new
-                        {
-                            FuelId = 7,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            EffectiveDate = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            EmissionFactor = 2.31m,
-                            FuelName = "Xăng",
-                            IsActive = true,
-                            SourceReference = "GHG Protocol - Motor Gasoline",
-                            Unit = "lít",
-                            UpdatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1
-                        },
-                        new
-                        {
-                            FuelId = 8,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            EffectiveDate = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            EmissionFactor = 2.68m,
-                            FuelName = "Dầu Diesel",
-                            IsActive = true,
-                            SourceReference = "GHG Protocol - Diesel Fuel",
-                            Unit = "lít",
-                            UpdatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1
-                        },
-                        new
-                        {
-                            FuelId = 9,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            EffectiveDate = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            EmissionFactor = 3.00m,
-                            FuelName = "LPG - Di động",
-                            IsActive = true,
-                            SourceReference = "GHG Protocol - LPG for vehicles",
-                            Unit = "kg",
-                            UpdatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1
-                        },
-                        new
-                        {
-                            FuelId = 10,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            EffectiveDate = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            EmissionFactor = 2.03m,
-                            FuelName = "CNG",
-                            IsActive = true,
-                            SourceReference = "GHG Protocol - Compressed Natural Gas",
-                            Unit = "m³",
-                            UpdatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1
-                        },
-                        new
-                        {
-                            FuelId = 11,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            EffectiveDate = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            EmissionFactor = 0.85m,
-                            FuelName = "Điện",
-                            IsActive = true,
-                            SourceReference = "Vietnam Grid Emission Factor 2023",
-                            Unit = "kWh",
-                            UpdatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1
-                        },
-                        new
-                        {
-                            FuelId = 12,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            EffectiveDate = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            EmissionFactor = 250.00m,
-                            FuelName = "Hơi",
-                            IsActive = true,
-                            SourceReference = "GHG Protocol - Purchased Steam (typical)",
-                            Unit = "tấn hơi",
-                            UpdatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1
-                        },
-                        new
-                        {
-                            FuelId = 13,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            EffectiveDate = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            EmissionFactor = 100.00m,
-                            FuelName = "Hơi (GJ)",
-                            IsActive = true,
-                            SourceReference = "GHG Protocol - Purchased Steam (energy basis)",
-                            Unit = "GJ",
-                            UpdatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1
-                        },
-                        new
-                        {
-                            FuelId = 14,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            EffectiveDate = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            EmissionFactor = 95.00m,
-                            FuelName = "Nhiệt",
-                            IsActive = true,
-                            SourceReference = "GHG Protocol - Purchased Heat",
-                            Unit = "GJ",
-                            UpdatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1
-                        },
-                        new
-                        {
-                            FuelId = 15,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            EffectiveDate = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            EmissionFactor = 342.00m,
-                            FuelName = "Nhiệt (MWh)",
-                            IsActive = true,
-                            SourceReference = "GHG Protocol - Purchased Heat (MWh basis)",
-                            Unit = "MWh",
-                            UpdatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Version = 1
-                        });
+            modelBuilder.Entity("GHGEmissions.Core.Entities.Location", b =>
+                {
+                    b.Property<int>("LocationId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("LocationId"));
+
+                    b.Property<string>("Address")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("DisplayOrder")
+                        .HasColumnType("int");
+
+                    b.Property<string>("LocationCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("LocationName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("LocationId");
+
+                    b.HasIndex(new[] { "LocationCode" }, "IX_Locations_LocationCode");
+
+                    b.HasIndex(new[] { "LocationCode" }, "UQ__Location__DDB144D59B54B967")
+                        .IsUnique();
+
+                    b.ToTable("Locations");
                 });
 
             modelBuilder.Entity("GHGEmissions.Core.Entities.Report", b =>
@@ -999,9 +328,6 @@ namespace GHGEmissions.Infrastructure.Migrations
                         .HasColumnType("int");
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ReportId"));
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2");
 
                     b.Property<string>("FilePath")
                         .IsRequired()
@@ -1032,202 +358,32 @@ namespace GHGEmissions.Infrastructure.Migrations
 
                     b.HasKey("ReportId");
 
-                    b.HasIndex("CreatedAt");
+                    b.HasIndex(new[] { "GeneratedBy" }, "IX_Reports_GeneratedBy");
 
-                    b.HasIndex("GeneratedBy");
-
-                    b.HasIndex("Period");
-
-                    b.HasIndex("GeneratedBy", "CreatedAt");
+                    b.HasIndex(new[] { "Period" }, "IX_Reports_Period");
 
                     b.ToTable("Reports");
                 });
 
-            modelBuilder.Entity("GHGEmissions.Core.Entities.Scope", b =>
+            modelBuilder.Entity("GHGEmissions.Core.Entities.Role", b =>
                 {
-                    b.Property<int>("ScopeId")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ScopeId"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2");
+                    b.Property<string>("Name")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
 
-                    b.Property<string>("Description")
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)");
+                    b.HasKey("Id");
 
-                    b.Property<int>("DisplayOrder")
-                        .HasColumnType("int");
+                    b.HasIndex(new[] { "Name" }, "IX_AspNetRoles_Name")
+                        .IsUnique()
+                        .HasFilter("[Name] IS NOT NULL");
 
-                    b.Property<string>("Icon")
-                        .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)");
-
-                    b.Property<string>("ScopeName")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
-                    b.HasKey("ScopeId");
-
-                    b.ToTable("Scopes");
-
-                    b.HasData(
-                        new
-                        {
-                            ScopeId = 1,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Phát thải trực tiếp từ các nguồn thuộc sở hữu hoặc kiểm soát của tổ chức (đốt cháy cố định, đốt cháy di động, phát thải rò rỉ)",
-                            DisplayOrder = 1,
-                            Icon = "fire",
-                            ScopeName = "Phạm vi 1"
-                        },
-                        new
-                        {
-                            ScopeId = 2,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Phát thải gián tiếp từ năng lượng mua vào (điện, hơi, nhiệt)",
-                            DisplayOrder = 2,
-                            Icon = "bolt",
-                            ScopeName = "Phạm vi 2"
-                        },
-                        new
-                        {
-                            ScopeId = 3,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Phát thải gián tiếp khác trong chuỗi giá trị (dịch vụ vận tải, sử dụng sản phẩm bên ngoài, sử dụng sản phẩm của tổ chức, các nguồn khác)",
-                            DisplayOrder = 3,
-                            Icon = "global",
-                            ScopeName = "Phạm vi 3"
-                        });
-                });
-
-            modelBuilder.Entity("GHGEmissions.Core.Entities.Unit", b =>
-                {
-                    b.Property<int>("UnitId")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("UnitId"));
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2");
-
-                    b.Property<string>("Description")
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
-
-                    b.Property<bool>("IsActive")
-                        .HasColumnType("bit");
-
-                    b.Property<string>("UnitName")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)");
-
-                    b.HasKey("UnitId");
-
-                    b.ToTable("Units");
-
-                    b.HasData(
-                        new
-                        {
-                            UnitId = 1,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Kilogram - Đơn vị khối lượng (nhiên liệu rắn, lỏng)",
-                            IsActive = true,
-                            UnitName = "kg"
-                        },
-                        new
-                        {
-                            UnitId = 2,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Tấn - Đơn vị khối lượng lớn (than, nhiên liệu rắn)",
-                            IsActive = true,
-                            UnitName = "tấn"
-                        },
-                        new
-                        {
-                            UnitId = 3,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Tấn-kilomet - Đơn vị vận tải hàng hóa",
-                            IsActive = true,
-                            UnitName = "tấn-km"
-                        },
-                        new
-                        {
-                            UnitId = 4,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Lít - Đơn vị thể tích (xăng, dầu, nhiên liệu lỏng)",
-                            IsActive = true,
-                            UnitName = "lít"
-                        },
-                        new
-                        {
-                            UnitId = 5,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Mét khối - Đơn vị thể tích (khí tự nhiên, khí công nghiệp)",
-                            IsActive = true,
-                            UnitName = "m³"
-                        },
-                        new
-                        {
-                            UnitId = 6,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Kilowatt-giờ - Đơn vị điện năng",
-                            IsActive = true,
-                            UnitName = "kWh"
-                        },
-                        new
-                        {
-                            UnitId = 7,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Megawatt-giờ - Đơn vị điện năng lớn",
-                            IsActive = true,
-                            UnitName = "MWh"
-                        },
-                        new
-                        {
-                            UnitId = 8,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Gigajoule - Đơn vị năng lượng (hơi, nhiệt)",
-                            IsActive = true,
-                            UnitName = "GJ"
-                        },
-                        new
-                        {
-                            UnitId = 9,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Terajoule - Đơn vị năng lượng lớn",
-                            IsActive = true,
-                            UnitName = "TJ"
-                        },
-                        new
-                        {
-                            UnitId = 10,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Kilomet - Đơn vị khoảng cách (vận tải)",
-                            IsActive = true,
-                            UnitName = "km"
-                        },
-                        new
-                        {
-                            UnitId = 11,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Tấn hơi - Đơn vị hơi nước",
-                            IsActive = true,
-                            UnitName = "tấn hơi"
-                        },
-                        new
-                        {
-                            UnitId = 12,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Mét khối tiêu chuẩn - Đơn vị khí ở điều kiện chuẩn",
-                            IsActive = true,
-                            UnitName = "Nm³"
-                        });
+                    b.ToTable("AspNetRoles", (string)null);
                 });
 
             modelBuilder.Entity("GHGEmissions.Core.Entities.User", b =>
@@ -1238,22 +394,12 @@ namespace GHGEmissions.Infrastructure.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<int>("AccessFailedCount")
-                        .HasColumnType("int");
-
-                    b.Property<string>("ConcurrencyStamp")
-                        .IsConcurrencyToken()
-                        .HasColumnType("nvarchar(max)");
-
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
                     b.Property<string>("Email")
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
-
-                    b.Property<bool>("EmailConfirmed")
-                        .HasColumnType("bit");
 
                     b.Property<string>("FullName")
                         .IsRequired()
@@ -1263,34 +409,11 @@ namespace GHGEmissions.Infrastructure.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
-                    b.Property<bool>("LockoutEnabled")
-                        .HasColumnType("bit");
-
-                    b.Property<DateTimeOffset?>("LockoutEnd")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<string>("NormalizedEmail")
-                        .HasMaxLength(256)
-                        .HasColumnType("nvarchar(256)");
-
-                    b.Property<string>("NormalizedUserName")
-                        .HasMaxLength(256)
-                        .HasColumnType("nvarchar(256)");
-
                     b.Property<string>("PasswordHash")
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<string>("PhoneNumber")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<bool>("PhoneNumberConfirmed")
-                        .HasColumnType("bit");
-
-                    b.Property<string>("SecurityStamp")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<bool>("TwoFactorEnabled")
-                        .HasColumnType("bit");
+                    b.Property<int?>("RoleId")
+                        .HasColumnType("int");
 
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("datetime2");
@@ -1301,270 +424,77 @@ namespace GHGEmissions.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("NormalizedEmail")
-                        .HasDatabaseName("EmailIndex");
+                    b.HasIndex(new[] { "Email" }, "IX_AspNetUsers_Email");
 
-                    b.HasIndex("NormalizedUserName")
+                    b.HasIndex(new[] { "RoleId" }, "IX_AspNetUsers_RoleId");
+
+                    b.HasIndex(new[] { "UserName" }, "IX_AspNetUsers_UserName")
                         .IsUnique()
-                        .HasDatabaseName("UserNameIndex")
-                        .HasFilter("[NormalizedUserName] IS NOT NULL");
+                        .HasFilter("[UserName] IS NOT NULL");
 
                     b.ToTable("AspNetUsers", (string)null);
                 });
 
-            modelBuilder.Entity("GHGEmissions.Core.Entities.Verification", b =>
-                {
-                    b.Property<int>("VerificationId")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("VerificationId"));
-
-                    b.Property<int>("ActivityId")
-                        .HasColumnType("int");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2");
-
-                    b.Property<string>("Notes")
-                        .HasMaxLength(1000)
-                        .HasColumnType("nvarchar(1000)");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)");
-
-                    b.Property<DateTime>("VerificationDate")
-                        .HasColumnType("datetime2");
-
-                    b.Property<int>("VerifiedBy")
-                        .HasColumnType("int");
-
-                    b.HasKey("VerificationId");
-
-                    b.HasIndex("ActivityId");
-
-                    b.HasIndex("Status");
-
-                    b.HasIndex("VerifiedBy");
-
-                    b.HasIndex("Status", "VerificationDate");
-
-                    b.ToTable("Verifications", t =>
-                        {
-                            t.HasCheckConstraint("CK_Verification_Status_Valid", "[Status] IN ('pending', 'verified', 'rejected')");
-                        });
-                });
-
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole<int>", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<string>("ConcurrencyStamp")
-                        .IsConcurrencyToken()
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("Name")
-                        .HasMaxLength(256)
-                        .HasColumnType("nvarchar(256)");
-
-                    b.Property<string>("NormalizedName")
-                        .HasMaxLength(256)
-                        .HasColumnType("nvarchar(256)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("NormalizedName")
-                        .IsUnique()
-                        .HasDatabaseName("RoleNameIndex")
-                        .HasFilter("[NormalizedName] IS NOT NULL");
-
-                    b.ToTable("AspNetRoles", (string)null);
-
-                    b.HasData(
-                        new
-                        {
-                            Id = 1,
-                            ConcurrencyStamp = "1a2b3c4d-5e6f-7g8h-9i0j-1k2l3m4n5o6p",
-                            Name = "Nhập liệu viên",
-                            NormalizedName = "NHẬP LIỆU VIÊN"
-                        },
-                        new
-                        {
-                            Id = 2,
-                            ConcurrencyStamp = "2b3c4d5e-6f7g-8h9i-0j1k-2l3m4n5o6p7q",
-                            Name = "Kiểm định viên",
-                            NormalizedName = "KIỂM ĐỊNH VIÊN"
-                        },
-                        new
-                        {
-                            Id = 3,
-                            ConcurrencyStamp = "3c4d5e6f-7g8h-9i0j-1k2l-3m4n5o6p7q8r",
-                            Name = "Quản trị viên",
-                            NormalizedName = "QUẢN TRỊ VIÊN"
-                        });
-                });
-
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<int>", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<string>("ClaimType")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("ClaimValue")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<int>("RoleId")
-                        .HasColumnType("int");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("RoleId");
-
-                    b.ToTable("AspNetRoleClaims", (string)null);
-                });
-
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<int>", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<string>("ClaimType")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("ClaimValue")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<int>("UserId")
-                        .HasColumnType("int");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("UserId");
-
-                    b.ToTable("AspNetUserClaims", (string)null);
-                });
-
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserLogin<int>", b =>
-                {
-                    b.Property<string>("LoginProvider")
-                        .HasColumnType("nvarchar(450)");
-
-                    b.Property<string>("ProviderKey")
-                        .HasColumnType("nvarchar(450)");
-
-                    b.Property<string>("ProviderDisplayName")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<int>("UserId")
-                        .HasColumnType("int");
-
-                    b.HasKey("LoginProvider", "ProviderKey");
-
-                    b.HasIndex("UserId");
-
-                    b.ToTable("AspNetUserLogins", (string)null);
-                });
-
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserRole<int>", b =>
-                {
-                    b.Property<int>("UserId")
-                        .HasColumnType("int");
-
-                    b.Property<int>("RoleId")
-                        .HasColumnType("int");
-
-                    b.HasKey("UserId", "RoleId");
-
-                    b.HasIndex("RoleId");
-
-                    b.ToTable("AspNetUserRoles", (string)null);
-                });
-
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserToken<int>", b =>
-                {
-                    b.Property<int>("UserId")
-                        .HasColumnType("int");
-
-                    b.Property<string>("LoginProvider")
-                        .HasColumnType("nvarchar(450)");
-
-                    b.Property<string>("Name")
-                        .HasColumnType("nvarchar(450)");
-
-                    b.Property<string>("Value")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.HasKey("UserId", "LoginProvider", "Name");
-
-                    b.ToTable("AspNetUserTokens", (string)null);
-                });
-
             modelBuilder.Entity("GHGEmissions.Core.Entities.Activity", b =>
                 {
-                    b.HasOne("GHGEmissions.Core.Entities.User", "Creator")
+                    b.HasOne("GHGEmissions.Core.Entities.EmissionCategory", "EmissionCategory")
+                        .WithMany("Activities")
+                        .HasForeignKey("CategoryId")
+                        .IsRequired();
+
+                    b.HasOne("GHGEmissions.Core.Entities.User", "CreatedByNavigation")
                         .WithMany("Activities")
                         .HasForeignKey("CreatedBy")
-                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.HasOne("GHGEmissions.Core.Entities.DataSource", "DataSource")
                         .WithMany("Activities")
                         .HasForeignKey("DataSourceId")
-                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.HasOne("GHGEmissions.Core.Entities.Fuel", "Fuel")
                         .WithMany("Activities")
                         .HasForeignKey("FuelId")
-                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("GHGEmissions.Core.Entities.EmissionSource", "Source")
+                    b.HasOne("GHGEmissions.Core.Entities.Location", "Location")
                         .WithMany("Activities")
-                        .HasForeignKey("SourceId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .HasForeignKey("LocationId")
+                        .OnDelete(DeleteBehavior.SetNull);
 
-                    b.Navigation("Creator");
+                    b.HasOne("GHGEmissions.Core.Entities.User", "UpdatedByNavigation")
+                        .WithMany()
+                        .HasForeignKey("UpdatedBy");
+
+                    b.Navigation("CreatedByNavigation");
 
                     b.Navigation("DataSource");
 
+                    b.Navigation("EmissionCategory");
+
                     b.Navigation("Fuel");
 
-                    b.Navigation("Source");
+                    b.Navigation("Location");
+
+                    b.Navigation("UpdatedByNavigation");
                 });
 
             modelBuilder.Entity("GHGEmissions.Core.Entities.Attachment", b =>
                 {
                     b.HasOne("GHGEmissions.Core.Entities.Activity", "Activity")
-                        .WithMany("Attachments")
+                        .WithMany()
                         .HasForeignKey("ActivityId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("GHGEmissions.Core.Entities.User", "Uploader")
-                        .WithMany("Attachments")
+                    b.HasOne("GHGEmissions.Core.Entities.User", "UploadedByNavigation")
+                        .WithMany()
                         .HasForeignKey("UploadedBy")
-                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("Activity");
 
-                    b.Navigation("Uploader");
+                    b.Navigation("UploadedByNavigation");
                 });
 
             modelBuilder.Entity("GHGEmissions.Core.Entities.AuditLog", b =>
@@ -1572,145 +502,29 @@ namespace GHGEmissions.Infrastructure.Migrations
                     b.HasOne("GHGEmissions.Core.Entities.User", "User")
                         .WithMany("AuditLogs")
                         .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("User");
                 });
 
-            modelBuilder.Entity("GHGEmissions.Core.Entities.Category", b =>
-                {
-                    b.HasOne("GHGEmissions.Core.Entities.Scope", "Scope")
-                        .WithMany("Categories")
-                        .HasForeignKey("ScopeId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.Navigation("Scope");
-                });
-
-            modelBuilder.Entity("GHGEmissions.Core.Entities.Emission", b =>
-                {
-                    b.HasOne("GHGEmissions.Core.Entities.Activity", "Activity")
-                        .WithMany("Emissions")
-                        .HasForeignKey("ActivityId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.HasOne("GHGEmissions.Core.Entities.User", "Verifier")
-                        .WithMany("VerifiedEmissions")
-                        .HasForeignKey("VerifiedBy")
-                        .OnDelete(DeleteBehavior.Restrict);
-
-                    b.Navigation("Activity");
-
-                    b.Navigation("Verifier");
-                });
-
-            modelBuilder.Entity("GHGEmissions.Core.Entities.EmissionSource", b =>
-                {
-                    b.HasOne("GHGEmissions.Core.Entities.Category", "Category")
-                        .WithMany("EmissionSources")
-                        .HasForeignKey("CategoryId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.Navigation("Category");
-                });
-
             modelBuilder.Entity("GHGEmissions.Core.Entities.Report", b =>
                 {
-                    b.HasOne("GHGEmissions.Core.Entities.User", "Generator")
+                    b.HasOne("GHGEmissions.Core.Entities.User", "GeneratedByNavigation")
                         .WithMany("Reports")
                         .HasForeignKey("GeneratedBy")
-                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.Navigation("Generator");
+                    b.Navigation("GeneratedByNavigation");
                 });
 
-            modelBuilder.Entity("GHGEmissions.Core.Entities.Verification", b =>
+            modelBuilder.Entity("GHGEmissions.Core.Entities.User", b =>
                 {
-                    b.HasOne("GHGEmissions.Core.Entities.Activity", "Activity")
-                        .WithMany("Verifications")
-                        .HasForeignKey("ActivityId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.HasOne("GHGEmissions.Core.Entities.User", "Verifier")
-                        .WithMany("Verifications")
-                        .HasForeignKey("VerifiedBy")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.Navigation("Activity");
-
-                    b.Navigation("Verifier");
-                });
-
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<int>", b =>
-                {
-                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole<int>", null)
-                        .WithMany()
+                    b.HasOne("GHGEmissions.Core.Entities.Role", "Role")
+                        .WithMany("Users")
                         .HasForeignKey("RoleId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
+                        .OnDelete(DeleteBehavior.SetNull);
 
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<int>", b =>
-                {
-                    b.HasOne("GHGEmissions.Core.Entities.User", null)
-                        .WithMany()
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserLogin<int>", b =>
-                {
-                    b.HasOne("GHGEmissions.Core.Entities.User", null)
-                        .WithMany()
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserRole<int>", b =>
-                {
-                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole<int>", null)
-                        .WithMany()
-                        .HasForeignKey("RoleId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.HasOne("GHGEmissions.Core.Entities.User", null)
-                        .WithMany()
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserToken<int>", b =>
-                {
-                    b.HasOne("GHGEmissions.Core.Entities.User", null)
-                        .WithMany()
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("GHGEmissions.Core.Entities.Activity", b =>
-                {
-                    b.Navigation("Attachments");
-
-                    b.Navigation("Emissions");
-
-                    b.Navigation("Verifications");
-                });
-
-            modelBuilder.Entity("GHGEmissions.Core.Entities.Category", b =>
-                {
-                    b.Navigation("EmissionSources");
+                    b.Navigation("Role");
                 });
 
             modelBuilder.Entity("GHGEmissions.Core.Entities.DataSource", b =>
@@ -1718,7 +532,7 @@ namespace GHGEmissions.Infrastructure.Migrations
                     b.Navigation("Activities");
                 });
 
-            modelBuilder.Entity("GHGEmissions.Core.Entities.EmissionSource", b =>
+            modelBuilder.Entity("GHGEmissions.Core.Entities.EmissionCategory", b =>
                 {
                     b.Navigation("Activities");
                 });
@@ -1728,24 +542,23 @@ namespace GHGEmissions.Infrastructure.Migrations
                     b.Navigation("Activities");
                 });
 
-            modelBuilder.Entity("GHGEmissions.Core.Entities.Scope", b =>
+            modelBuilder.Entity("GHGEmissions.Core.Entities.Location", b =>
                 {
-                    b.Navigation("Categories");
+                    b.Navigation("Activities");
+                });
+
+            modelBuilder.Entity("GHGEmissions.Core.Entities.Role", b =>
+                {
+                    b.Navigation("Users");
                 });
 
             modelBuilder.Entity("GHGEmissions.Core.Entities.User", b =>
                 {
                     b.Navigation("Activities");
 
-                    b.Navigation("Attachments");
-
                     b.Navigation("AuditLogs");
 
                     b.Navigation("Reports");
-
-                    b.Navigation("Verifications");
-
-                    b.Navigation("VerifiedEmissions");
                 });
 #pragma warning restore 612, 618
         }

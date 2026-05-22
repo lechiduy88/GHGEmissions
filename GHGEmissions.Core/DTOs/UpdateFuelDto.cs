@@ -21,8 +21,4 @@ public class UpdateFuelDto
 
     [StringLength(500, ErrorMessage = "Nguồn tham chiếu không được vượt quá 500 ký tự")]
     public string? SourceReference { get; set; }
-
-    public DateTime? EffectiveDate { get; set; }
-
-    public bool IsActive { get; set; } = true;
 }

@@ -70,7 +70,6 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       localStorage.setItem('token', userToken);
       localStorage.setItem('user', JSON.stringify(userData));
     } catch (error) {
-      console.error('Login error:', error);
       throw error;
     }
   };
@@ -81,6 +80,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     localStorage.removeItem('token');
     localStorage.removeItem('refreshToken');
     localStorage.removeItem('user');
+    
+    // Emit logout event
+    window.dispatchEvent(new CustomEvent('auth:logout'));
   };
 
   const hasRole = (role: string): boolean => {

@@ -15,30 +15,31 @@ public class ActivityRepository : Repository<Activity>, IActivityRepository
     }
 
     /// <summary>
-    /// Get activities by source
+    /// Get activities by category
     /// </summary>
-    public async Task<IEnumerable<Activity>> GetBySourceAsync(int sourceId, CancellationToken cancellationToken = default)
+    public async Task<IEnumerable<Activity>> GetByCategoryAsync(int categoryId, CancellationToken cancellationToken = default)
     {
         return await _dbSet
-            .Include(a => a.Source)
+            .Include(a => a.EmissionCategory)
             .Include(a => a.Fuel)
             .Include(a => a.DataSource)
-            .Where(a => a.SourceId == sourceId)
-            .OrderByDescending(a => a.Period)
+            .Where(a => a.CategoryId == categoryId)
+            .OrderByDescending(a => a.Year).ThenByDescending(a => a.Month)
             .ToListAsync(cancellationToken);
     }
 
     /// <summary>
-    /// Get activities by period
+    /// Get activities by period (year/month range)
     /// </summary>
     public async Task<IEnumerable<Activity>> GetByPeriodAsync(DateTime from, DateTime to, CancellationToken cancellationToken = default)
     {
         return await _dbSet
-            .Include(a => a.Source)
+            .Include(a => a.EmissionCategory)
             .Include(a => a.Fuel)
             .Include(a => a.DataSource)
-            .Where(a => a.Period >= from && a.Period <= to)
-            .OrderByDescending(a => a.Period)
+            .Where(a => (a.Year > from.Year || (a.Year == from.Year && a.Month >= from.Month)) &&
+                       (a.Year < to.Year || (a.Year == to.Year && a.Month <= to.Month)))
+            .OrderByDescending(a => a.Year).ThenByDescending(a => a.Month)
             .ToListAsync(cancellationToken);
     }
 
@@ -48,11 +49,11 @@ public class ActivityRepository : Repository<Activity>, IActivityRepository
     public async Task<IEnumerable<Activity>> GetByUserAsync(int userId, CancellationToken cancellationToken = default)
     {
         return await _dbSet
-            .Include(a => a.Source)
+            .Include(a => a.EmissionCategory)
             .Include(a => a.Fuel)
             .Include(a => a.DataSource)
             .Where(a => a.CreatedBy == userId)
-            .OrderByDescending(a => a.CreatedAt)
+            .OrderByDescending(a => a.Year).ThenByDescending(a => a.Month)
             .ToListAsync(cancellationToken);
     }
 
@@ -62,13 +63,35 @@ public class ActivityRepository : Repository<Activity>, IActivityRepository
     public async Task<Activity?> GetWithDetailsAsync(int activityId, CancellationToken cancellationToken = default)
     {
         return await _dbSet
-            .Include(a => a.Source)
+            .Include(a => a.EmissionCategory)
             .Include(a => a.Fuel)
             .Include(a => a.DataSource)
-            .Include(a => a.Creator)
-            .Include(a => a.Emissions)
-            .Include(a => a.Attachments)
-            .Include(a => a.Verifications)
+            .Include(a => a.Location)
+            .Include(a => a.CreatedByNavigation)
+            .Include(a => a.UpdatedByNavigation)
             .FirstOrDefaultAsync(a => a.ActivityId == activityId, cancellationToken);
+    }
+
+    /// <summary>
+    /// Get activities by year and optional location
+    /// </summary>
+    public async Task<IEnumerable<Activity>> GetActivitiesByYearAsync(int year, int? locationId = null, CancellationToken cancellationToken = default)
+    {
+        var query = _dbSet
+            .Include(a => a.EmissionCategory)
+            .Include(a => a.Fuel)
+            .Include(a => a.DataSource)
+            .Include(a => a.Location)
+            .Where(a => a.Year == year);
+
+        if (locationId.HasValue)
+        {
+            query = query.Where(a => a.LocationId == locationId.Value);
+        }
+
+        return await query
+            .OrderBy(a => a.Month)
+            .ThenBy(a => a.EmissionCategory.CategoryId)
+            .ToListAsync(cancellationToken);
     }
 }

@@ -10,5 +10,4 @@ public class ReportDto
     public string GeneratorName { get; set; } = string.Empty;
     public string FilePath { get; set; } = string.Empty;
     public string Format { get; set; } = string.Empty;
-    public DateTime CreatedAt { get; set; }
 }
